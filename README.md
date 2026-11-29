@@ -22,6 +22,7 @@ Currently following versions are supported (if your version is not listed but yo
 | SW Name | ID in firmware | status |
 | :------ | :------------- | :----- |
 | TERRA050701 | idm701 (idm701100) | supported, one installation |
+| TERRA060910 | idm711 (idm711100) | supported, one installation |
 | TERRA061001 | idm712 (idm712100) | supported, one installation |
 | EVR-070110 | idm722 (idm722100) | supported, one installation |
 | EVR-II071102 | idm750 (idm750100) | experimentally, no known installation, issues with data definitions |
