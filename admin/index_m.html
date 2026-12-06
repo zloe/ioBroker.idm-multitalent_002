@@ -59,6 +59,86 @@
             });
             callback(obj);
         }
+
+        // ---- "Scan data blocks" diagnostic tool (see IdmSession#scanDataBlocks() / main.js's
+        // onMessage()) - probes a range of data block ids against the connected control (whether
+        // or not its firmware is one the adapter actually knows the data layout for) and offers
+        // the raw per-block results as a downloadable HTML report, so a not-yet-supported firmware
+        // can be investigated and, eventually, supported. If a known firmware is currently being
+        // polled, the adapter pauses that polling (and any pending write) for the duration of the
+        // scan and resumes it automatically afterwards - see scanDataBlocks()'s own comment.
+
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, function (ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+
+        // Builds a small, self-contained HTML report (no external resources) out of the scan
+        // results, so it stays readable/shareable on its own once downloaded.
+        function buildScanReportHtml(version, fromBlock, toBlock, results) {
+            var rows = results.map(function (r) {
+                return '<tr class="outcome-' + escapeHtml(r.outcome) + '">' +
+                    '<td>' + escapeHtml(r.block) + '</td>' +
+                    '<td>' + escapeHtml(r.outcome) + '</td>' +
+                    '<td class="raw">' + escapeHtml(r.raw || '') + '</td>' +
+                    '</tr>';
+            }).join('\n');
+            var okCount = results.filter(function (r) { return r.outcome === 'ok'; }).length;
+            return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+                '<title>idm-multitalent_002 data block scan</title>\n' +
+                '<style>\n' +
+                'body { font-family: sans-serif; margin: 2em; }\n' +
+                'table { border-collapse: collapse; width: 100%; }\n' +
+                'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; }\n' +
+                'th { background: #eee; font-family: sans-serif; }\n' +
+                'td.raw { word-break: break-all; }\n' +
+                'tr.outcome-ok { background: #eaffea; }\n' +
+                'tr.outcome-rejected { background: #f5f5f5; color: #888; }\n' +
+                'tr.outcome-timeout, tr.outcome-error { background: #ffecec; }\n' +
+                '</style>\n</head>\n<body>\n' +
+                '<h1>idm-multitalent_002 data block scan</h1>\n' +
+                '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
+                'Blocks scanned: <b>' + escapeHtml(fromBlock) + '</b> &ndash; <b>' + escapeHtml(toBlock) + '</b> (' + results.length + ' total, ' + okCount + ' answered)<br>\n' +
+                'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
+                '<table>\n<thead><tr><th>Block</th><th>Outcome</th><th>Raw reply (hex)</th></tr></thead>\n<tbody>\n' +
+                rows + '\n</tbody>\n</table>\n' +
+                '<p>Send this file to the adapter\'s maintainer (e.g. attach it to a GitHub issue) to help add support for this firmware.</p>\n' +
+                '</body>\n</html>\n';
+        }
+
+        function downloadTextFile(filename, content) {
+            var blob = new Blob([content], { type: 'text/html' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
+
+        function startBlockScan() {
+            var fromBlock = ($('#scanFromBlock').val() || '00').toUpperCase();
+            var toBlock = ($('#scanToBlock').val() || '20').toUpperCase();
+            var $status = $('#scanStatus');
+            var $button = $('#scanButton');
+            $button.prop('disabled', true);
+            $status.text(_('Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.'));
+            sendTo(namespace, 'scanDataBlocks', { from: fromBlock, to: toBlock }, function (result) {
+                $button.prop('disabled', false);
+                if (!result || result.error) {
+                    $status.text(_('Scan failed: ') + ((result && result.error) || _('unknown error')));
+                    return;
+                }
+                $status.text(_('Scan complete: ') + result.results.length + ' ' + _('blocks, ') +
+                    result.results.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered. Downloading report...'));
+                var html = buildScanReportHtml(result.version, fromBlock, toBlock, result.results);
+                var filename = 'idm-multitalent_002-block-scan-' + (result.version || 'unknown') + '-' + Date.now() + '.html';
+                downloadTextFile(filename, html);
+            });
+        }
     </script>
 
 </head>
@@ -100,6 +180,27 @@
         <div class="col s12 input-field">
             <input type="text" class="value" id="dataBlocksDir" />
             <label for="dataBlocksDir" class="translate">Custom data blocks directory (absolute path, optional - one JSON file per firmware version, overrides the matching built-in definition; leave empty to only use the built-in definitions)</label>
+        </div>
+
+        <div class="row">
+            <div class="col s12">
+                <h6 class="translate">Scan data blocks</h6>
+                <p class="translate">Probes a range of data block ids against the connected control and offers the raw results as a downloadable HTML report - useful to investigate an unsupported or incompletely-supported firmware. If a known firmware is currently being polled, this pauses that polling (and any pending write) until the scan finishes, then resumes automatically.</p>
+            </div>
+            <div class="col s3 input-field">
+                <input type="text" id="scanFromBlock" value="00" maxlength="2" />
+                <label for="scanFromBlock" class="translate">From block (hex)</label>
+            </div>
+            <div class="col s3 input-field">
+                <input type="text" id="scanToBlock" value="20" maxlength="2" />
+                <label for="scanToBlock" class="translate">To block (hex)</label>
+            </div>
+            <div class="col s6">
+                <button id="scanButton" class="btn waves-effect waves-light translate" type="button" onclick="startBlockScan()">Start scan</button>
+            </div>
+            <div class="col s12">
+                <span id="scanStatus"></span>
+            </div>
         </div>
     </div>
 

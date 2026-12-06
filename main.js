@@ -43,7 +43,7 @@ class IdmMultitalent002 extends utils.Adapter {
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         // this.on('objectChange', this.onObjectChange.bind(this));
-        // this.on('message', this.onMessage.bind(this));
+        this.on('message', this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
 
@@ -439,23 +439,57 @@ class IdmMultitalent002 extends utils.Adapter {
         }
     }
 
-    // If you need to accept messages in your adapter, uncomment the following block and the corresponding line in the constructor.
-    // /**
-    //  * Some message was sent to this instance over message box. Used by email, pushover, text2speech, ...
-    //  * Using this method requires "common.messagebox" property to be set to true in io-package.json
-    //  * @param {ioBroker.Message} obj
-    //  */
-    // onMessage(obj) {
-    //     if (typeof obj === 'object' && obj.message) {
-    //         if (obj.command === 'send') {
-    //             // e.g. send email or pushover or whatever
-    //             this.log.info('send command');
+    /**
+     * Some message was sent to this instance over message box - currently only the admin UI's
+     * "Scan data blocks" button (see admin/index_m.html), which asks for a range of data block
+     * ids to be probed against the connected control (see IdmSession#scanDataBlocks()'s own
+     * comment for the full design) and sent back as a downloadable report.
+     * @param {ioBroker.Message} obj
+     */
+    onMessage(obj) {
+        if (typeof obj !== 'object' || !obj.command) return;
+        if (obj.command === 'scanDataBlocks') {
+            this.handleScanDataBlocksMessage(obj).catch(e => {
+                this.log.error('scanDataBlocks message handler failed: ' + e);
+                if (obj.callback) this.sendTo(obj.from, obj.command, { error: String((e && e.message) || e) }, obj.callback);
+            });
+            return;
+        }
+        if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
+    }
 
-    //             // Send response in callback if required
-    //             if (obj.callback) this.sendTo(obj.from, obj.command, 'Message received', obj.callback);
-    //         }
-    //     }
-    // }
+    /**
+     * Builds the ['00', '01', ..., 'FF']-style block id list `obj.message.from`/`obj.message.to`
+     * (both 2-hex-char strings, inclusive; default '00'/'20' - see admin/index_m.html) describes,
+     * runs it through session.scanDataBlocks(), and replies with `{ results, version }` (or
+     * `{ error }` if anything couldn't even be started - not connected yet, a scan already running,
+     * or an invalid range).
+     * @param {ioBroker.Message} obj
+     */
+    async handleScanDataBlocksMessage(obj) {
+        if (!this.session) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not ready yet' }, obj.callback);
+            return;
+        }
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const from = Number.parseInt(message.from ?? '00', 16);
+        const to = Number.parseInt(message.to ?? '20', 16);
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to > 0xff || from > to) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'invalid block range (expected two 2-hex-char ids, 00-FF, from <= to)' }, obj.callback);
+            return;
+        }
+        const blockIds = [];
+        for (let b = from; b <= to; b++) blockIds.push(idm_u.get_hex_from_byte(b));
+
+        this.log.info('block scan requested from the admin UI: blocks ' + blockIds[0] + '-' + blockIds[blockIds.length - 1] +
+            ' (' + blockIds.length + ' total)' + (this.idmControlVersion ? ', firmware ' + this.idmControlVersion : ''));
+        try {
+            const results = await this.session.scanDataBlocks(blockIds);
+            if (obj.callback) this.sendTo(obj.from, obj.command, { results, version: this.idmControlVersion }, obj.callback);
+        } catch (e) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: String((e && e.message) || e) }, obj.callback);
+        }
+    }
 
 }
 

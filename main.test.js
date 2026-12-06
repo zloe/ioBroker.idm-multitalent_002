@@ -34,6 +34,8 @@ class FakeIdmSession {
     start() { this.started = true; }
     stop() { this.stopped = true; }
     enqueueWrite(message) { this.enqueued.push(message); }
+    /** @type {((blockIds: string[]) => Promise<any>) | undefined} set per-test via sinon.stub() */
+    scanDataBlocks;
 }
 
 /** A minimal stand-in for the @iobroker/adapter-core Adapter base class. */
@@ -51,6 +53,7 @@ class FakeAdapterBase extends EventEmitter {
             warn: sinon.stub(), error: sinon.stub(),
         };
         this.subscribeStates = sinon.stub();
+        this.sendTo = sinon.stub();
         // Real adapter-core fires 'ready' asynchronously, after the subclass constructor
         // (and its event registrations) has finished running.
         process.nextTick(() => this.emit('ready'));
@@ -310,6 +313,66 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         bareAdapter.session = null;
         bareAdapter.log = adapter.log;
         expect(() => bareAdapter.onUnload(() => {})).to.not.throw();
+    });
+
+    describe('onMessage (admin UI "Scan data blocks" button - see IdmSession#scanDataBlocks())', () => {
+        it('replies with an error for an unknown command instead of silently doing nothing', () => {
+            adapter.onMessage({ command: 'notARealCommand', from: 'admin.0', callback: 'cb1' });
+            expect(adapter.sendTo.calledOnceWith('admin.0', 'notARealCommand', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+        });
+
+        it('ignores a message with no callback (nothing to reply to) without throwing', () => {
+            expect(() => adapter.onMessage({ command: 'notARealCommand', from: 'admin.0' })).to.not.throw();
+            expect(adapter.sendTo.called).to.be.false;
+        });
+
+        it('replies with an error if the session is not ready yet', async () => {
+            const bareAdapter = Object.create(Object.getPrototypeOf(adapter));
+            bareAdapter.session = null;
+            bareAdapter.sendTo = sinon.stub();
+            await bareAdapter.handleScanDataBlocksMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
+            expect(bareAdapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match(/not ready/) }), 'cb1')).to.be.true;
+        });
+
+        it('rejects an invalid block range instead of forwarding it to the session', async () => {
+            session.scanDataBlocks = sinon.stub().resolves([]);
+            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '20', to: '00' } }); // from > to
+            await flush();
+            expect(session.scanDataBlocks.called, 'should never even ask the session').to.be.false;
+            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+        });
+
+        it('expands the given from/to range into the full block id list, defaulting to 00-20 when omitted', async () => {
+            session.scanDataBlocks = sinon.stub().resolves([]);
+            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
+            await flush();
+            expect(session.scanDataBlocks.calledOnce).to.be.true;
+            const blockIds = session.scanDataBlocks.firstCall.args[0];
+            expect(blockIds).to.deep.equal(Array.from({ length: 0x21 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0')));
+        });
+
+        it('expands a custom from/to range', async () => {
+            session.scanDataBlocks = sinon.stub().resolves([]);
+            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '05', to: '08' } });
+            await flush();
+            expect(session.scanDataBlocks.firstCall.args[0]).to.deep.equal(['05', '06', '07', '08']);
+        });
+
+        it('replies with the results and the connected firmware version on success', async () => {
+            const results = [{ block: '07', raw: '01F20007AABB', outcome: 'ok' }];
+            session.scanDataBlocks = sinon.stub().resolves(results);
+            adapter.idmControlVersion = 'idm701100';
+            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '07', to: '07' } });
+            await flush();
+            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', { results, version: 'idm701100' }, 'cb1')).to.be.true;
+        });
+
+        it('replies with an error (not a thrown/unhandled rejection) if the session rejects the scan - e.g. one already in progress', async () => {
+            session.scanDataBlocks = sinon.stub().rejects(new Error('a data block scan is already in progress'));
+            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
+            await flush();
+            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+        });
     });
 
     describe('writing values: min/max enforcement', () => {
