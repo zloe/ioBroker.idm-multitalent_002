@@ -1250,7 +1250,7 @@
                     "description": "Schaltdiff. Kühlung A",
                     "length": 2,
                     "factor": 0.1,
-                    "writable": false,
+                    "writable": true,
                     "function": 47
                 },
                 {
@@ -1279,7 +1279,7 @@
                     "description": "min. Kühlkreistemp B",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
+                    "writable": true,
                     "function": 68
                 },
                 {
