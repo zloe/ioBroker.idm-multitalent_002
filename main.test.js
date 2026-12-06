@@ -63,6 +63,17 @@ class FakeAdapterBase extends EventEmitter {
         if (!this.objects.has(fullId)) this.objects.set(fullId, obj);
         return { id: fullId };
     }
+    async extendObjectAsync(id, obj) {
+        const fullId = this._fullId(id);
+        const existing = this.objects.get(fullId) || { type: 'state', common: {}, native: {} };
+        const merged = {
+            ...existing,
+            common: { ...(existing.common || {}), ...(obj.common || {}) },
+            native: { ...(existing.native || {}), ...(obj.native || {}) },
+        };
+        this.objects.set(fullId, merged);
+        return { id: fullId, value: merged };
+    }
     async setStateAsync(id, value, ack) {
         const fullId = this._fullId(id);
         const val = (value && typeof value === 'object' && 'val' in value) ? value.val : value;
@@ -90,8 +101,12 @@ class FakeAdapterBase extends EventEmitter {
 }
 
 const flush = async () => {
-    // Let already-resolved promise chains (setObjectNotExistsAsync, setStateAsync, ...) drain.
-    for (let i = 0; i < 5; i++) await Promise.resolve();
+    // Let already-resolved promise chains (setObjectNotExistsAsync, extendObjectAsync,
+    // setStateAsync, ...) drain. createIDMState() now awaits two calls per state instead of
+    // one (setObjectNotExistsAsync, then extendObjectAsync to sync common.write/min/max/unit
+    // onto already-existing objects too - see main.js), so this needs enough rounds to cover
+    // that doubled per-state chain across every state in a firmware's definition.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
 describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => {
@@ -152,6 +167,27 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         expect(adapter.states.get(`${adapter.namespace}.idm_control_version`)).to.deep.equal({ val: 'idm701100', ack: true });
         expect(adapter.statesCreated).to.be.true;
         expect(adapter.stateNameMap.has('Heizkreis-A.Betriebsart')).to.be.true;
+    });
+
+    it('onVersion hook syncs common.write/min/max/unit onto an ALREADY-EXISTING object, not just newly-created ones', async () => {
+        // Simulate an existing installation from before a data block definition fix: the object
+        // is already there (so setObjectNotExistsAsync alone would be a no-op) and still carries
+        // the stale "writable: false" from whatever version first created it, plus an unrelated
+        // field (icon) that a definition update has no business touching.
+        const fullId = `${adapter.namespace}.Heizkreis-A.Betriebsart`;
+        adapter.objects.set(fullId, {
+            type: 'state',
+            common: { name: 'Heizkreis-A.Betriebsart', type: 'number', role: 'value', read: true, write: false, icon: 'my-custom-icon.png' },
+            native: {},
+        });
+
+        session.hooks.onVersion('idm701100'); // idm701100's own definition has this field writable: true
+        await flush();
+        await flush();
+
+        const obj = adapter.objects.get(fullId);
+        expect(obj.common.write).to.be.true;
+        expect(obj.common.icon).to.equal('my-custom-icon.png'); // untouched by the sync
     });
 
     it('logs which firmware versions have a data block definition available, once ready', () => {
