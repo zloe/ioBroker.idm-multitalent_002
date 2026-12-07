@@ -5,6 +5,16 @@ the heat pump reports right after connecting (e.g. `idm701100`, `EVR752101`) aga
 file's own `"version"` field - the filename itself is not significant, it's just for humans
 browsing this directory.
 
+## Adding a not-yet-supported version
+
+A new file here is built from a raw scan of the real control, not guessed from the protocol
+alone - see the main README's [Unsupported or not fully working
+firmware?](../../README.md#unsupported-or-not-fully-working-firmware) section for the short,
+no-code steps to produce that scan report and the firmware version string, then open a GitHub
+issue with both. If you'd rather write the file yourself, the scan report's raw per-block bytes
+plus the shape described below are exactly what you need to fill in a `definition` array like the
+example's.
+
 ## Overriding without an adapter update
 
 The adapter instance setting **"Custom data blocks directory"** (`native.dataBlocksDir`) can

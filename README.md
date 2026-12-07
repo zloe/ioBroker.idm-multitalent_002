@@ -18,7 +18,7 @@ IDM agreed to the publishing of this work.
 ## idm-multitalent_002 adapter for ioBroker
 Read sensor data and read and write settings of a iDM heatpump with multitalent.002 control.
 
-Currently following versions are supported (if your version is not listed but you are interested please contact me):
+Currently following versions are supported (if your version is not listed, or doesn't fully work, see [Unsupported or not fully working firmware?](#unsupported-or-not-fully-working-firmware) below):
 | SW Name | ID in firmware | status |
 | :------ | :------------- | :----- |
 | TERRA050701 | idm701 (idm701100) | supported, one installation |
@@ -28,6 +28,24 @@ Currently following versions are supported (if your version is not listed but yo
 | EVR-II071102 | idm750 (idm750100) | experimentally, no known installation, issues with data definitions |
 | EVR-II100201 | EVR752 (EVR752101) | support in development currently, one experimental installation |
 | TERRA130601 | S_H726 (S_H726100) | supported, one installation |
+
+## Unsupported or not fully working firmware?
+
+Adding (or fixing) support for a firmware version takes a short, read-only report from your own
+control - no code or technical knowledge needed:
+
+1. Install the adapter and add an instance (see [Installation](#installation)) even if your
+   firmware isn't recognized yet - for an unknown version the adapter simply connects and polls
+   nothing, which is harmless.
+2. Once it shows as connected, open the instance's settings in ioBroker Admin and use the **"Scan
+   data blocks"** tool there: leave the default range (`00`-`20`) and click **Scan**. This can take
+   a minute or two - normal reading/writing pauses for the whole scan - and then downloads an HTML
+   report with every block's raw, unprocessed reply.
+3. Check the adapter's log for a line naming the exact firmware version your control reported (for
+   example `idm601100`) - the report alone doesn't include it.
+4. Open a [new issue on GitHub](https://github.com/zloe/ioBroker.idm-multitalent_002/issues/new)
+   and attach the downloaded report together with that version string. That's normally everything
+   needed to add or correct support for your model.
 
 Sensor values are polled as fast as the protocol allows (at most once every 10s), settings values
 much less often (once every 60s, plus right away after you change one yourself) - see
