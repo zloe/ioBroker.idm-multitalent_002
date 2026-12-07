@@ -77,6 +77,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.2 (2026-12-07)
+* (zloe) fixed: the "Scan data blocks" admin UI button (just fixed in 2.3.1) scanned the whole requested block range in a single, long-running request/response round-trip - fine for a short range, but the default `00`-`20` (33 blocks) can take a minute or more overall, and a round-trip that long risks the admin connection losing track of that one pending callback long before the adapter is done, leaving the page stuck on "Scanning..." with nothing to show even though the scan itself finished normally in the background. It now does one short round-trip per block instead, with a live per-block progress indicator - no backend change needed, `scanDataBlocks()` already supported being called once per block just as well as once for a whole range
+
 ### 2.3.1 (2026-12-07)
 * (zloe) fixed: the "Scan data blocks" admin UI button added in 2.3.0 silently did nothing when clicked - it referenced a JavaScript variable (`namespace`) that doesn't exist on this adapter's (classic, non-React) config page, throwing before the request could even be sent. Now correctly addresses the instance via `adapter + '.' + instance`, the pattern this page's helper script (`adapter-settings.js`) actually provides
 * (zloe) widened several multi-year-old "estimated" `min`/`max` limits on S_H726100 (`Heizung.HGL-Temperatur`, `Kuehlung-A.Minimaltemperatur`, `Waermepumpe.MinimaldrehzahlLadepumpe`) that turned out to be too narrow for real-world values once 2.2.9's object metadata fix started actually enforcing them on existing installations, producing spurious "value outside range" warnings for perfectly normal readings
