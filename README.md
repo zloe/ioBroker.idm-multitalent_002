@@ -77,6 +77,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.5 (2026-12-07)
+* (zloe) fixed: removed the "estimated" `min 0`/`max 1` limit on S_H726100's `Kuehlung-A.Freigabe` that caused spurious out-of-range warnings for legitimate hardware values (such as `10`). Comparing against `idm711100.json`/`idm712100.json`, which document the exact same register (same data block, same byte position, same `function` id), shows both deliberately leave it unbounded - the byte mapping itself is correct and agrees across all three firmware definitions, it was only the guessed 0/1 range on this one file that was never hardware-verified (the field may be a multi-value mode rather than a plain on/off flag)
+
 ### 2.3.4 (2026-12-07)
 * (zloe) fixed: the "Scan data blocks" tool ran the normal decode pipeline (`interpret_data()`, field updates, wireLength learning) on any scanned block that the connected firmware version already recognizes - the exact same processing, warnings included, as a live polled block. This is why a "Kuehlung-A.Freigabe"-style out-of-range warning could still appear during a scan even after 2.3.3 fixed the scan's pause of normal polling for its full duration: the warning came from the scan's own reply for that block, not from interleaved normal polling. A scan is meant to be a pure, read-only capture of the raw wire bytes - it now records only the raw reply for every block it probes, known or not, and never decodes or publishes a single field while scanning
 
