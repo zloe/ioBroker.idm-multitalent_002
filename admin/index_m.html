@@ -119,25 +119,55 @@
             setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         }
 
-        function startBlockScan() {
+        function sendToAdapterPromise(command, message) {
+            return new Promise(function (resolve) {
+                sendTo(adapter + '.' + instance, command, message, resolve);
+            });
+        }
+
+        // Scans one block per sendTo round-trip, not the whole requested range in a single call.
+        // An early version asked for the whole range at once - harmless for a short range, but a
+        // large one (e.g. the default 00-20, 33 blocks) can take a minute or more overall (some
+        // block ids make the control retry several times before giving up), and a round-trip that
+        // long risks the admin connection dropping or losing track of that one pending callback
+        // long before the adapter is done, leaving this page stuck on "Scanning..." forever with
+        // nothing to show for it - the adapter-side scan itself still finished and resumed normal
+        // operation either way, there was just nothing left here to receive its answer. Many short
+        // round-trips (one per block) avoid that regardless of the exact cause, and give real
+        // progress feedback as a side benefit.
+        async function startBlockScan() {
             var fromBlock = ($('#scanFromBlock').val() || '00').toUpperCase();
             var toBlock = ($('#scanToBlock').val() || '20').toUpperCase();
             var $status = $('#scanStatus');
             var $button = $('#scanButton');
+            var fromNum = parseInt(fromBlock, 16);
+            var toNum = parseInt(toBlock, 16);
+            if (isNaN(fromNum) || isNaN(toNum) || fromNum < 0 || toNum > 0xff || fromNum > toNum) {
+                $status.text(_('Scan failed: ') + _('invalid block range'));
+                return;
+            }
             $button.prop('disabled', true);
-            $status.text(_('Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.'));
-            sendTo(adapter + '.' + instance, 'scanDataBlocks', { from: fromBlock, to: toBlock }, function (result) {
-                $button.prop('disabled', false);
+            var allResults = [];
+            var version = null;
+            var total = toNum - fromNum + 1;
+            for (var b = fromNum; b <= toNum; b++) {
+                var hex = ('0' + b.toString(16)).slice(-2).toUpperCase();
+                $status.text(_('Scanning block ') + hex + ' (' + (b - fromNum + 1) + '/' + total + ')...');
+                var result = await sendToAdapterPromise('scanDataBlocks', { from: hex, to: hex });
                 if (!result || result.error) {
-                    $status.text(_('Scan failed: ') + ((result && result.error) || _('unknown error')));
+                    $button.prop('disabled', false);
+                    $status.text(_('Scan failed: ') + ((result && result.error) || _('unknown error')) + ' (' + hex + ')');
                     return;
                 }
-                $status.text(_('Scan complete: ') + result.results.length + ' ' + _('blocks, ') +
-                    result.results.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered. Downloading report...'));
-                var html = buildScanReportHtml(result.version, fromBlock, toBlock, result.results);
-                var filename = 'idm-multitalent_002-block-scan-' + (result.version || 'unknown') + '-' + Date.now() + '.html';
-                downloadTextFile(filename, html);
-            });
+                version = result.version;
+                allResults = allResults.concat(result.results);
+            }
+            $button.prop('disabled', false);
+            $status.text(_('Scan complete: ') + allResults.length + ' ' + _('blocks, ') +
+                allResults.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered. Downloading report...'));
+            var html = buildScanReportHtml(version, fromBlock, toBlock, allResults);
+            var filename = 'idm-multitalent_002-block-scan-' + (version || 'unknown') + '-' + Date.now() + '.html';
+            downloadTextFile(filename, html);
         }
     </script>
 

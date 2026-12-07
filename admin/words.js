@@ -127,17 +127,29 @@ systemDictionary = {
         'pl': 'Rozpocznij skanowanie',
         'zh-cn': '开始扫描'
     },
-    'Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.': {
-        'en': 'Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.',
-        'de': 'Scan läuft... das kann etwas dauern; bei einer aktiv abgefragten Firmware wird das normale Abfragen und Schreiben bis zum Abschluss pausiert.',
-        'ru': 'Сканирование... это может занять некоторое время; для активно опрашиваемой прошивки обычный опрос и запись приостанавливаются до завершения.',
-        'pt': 'Verificando... isso pode levar um tempo; para um firmware sendo consultado ativamente, a consulta e a gravação normais são pausadas até terminar.',
-        'nl': 'Bezig met scannen... dit kan even duren; bij een actief gepollde firmware worden normaal pollen en schrijven gepauzeerd tot het klaar is.',
-        'fr': "Analyse en cours... cela peut prendre un certain temps ; pour un micrologiciel activement interrogé, l'interrogation et l'écriture normales sont mises en pause jusqu'à la fin.",
-        'it': 'Scansione in corso... può richiedere del tempo; per un firmware sottoposto a polling attivo, il normale polling e la scrittura vengono messi in pausa fino al termine.',
-        'es': 'Escaneando... esto puede tardar un poco; para un firmware que se está consultando activamente, la consulta y escritura normales se pausan hasta que termine.',
-        'pl': 'Skanowanie... może to chwilę potrwać; w przypadku aktywnie odpytywanego oprogramowania układowego normalne odpytywanie i zapis są wstrzymywane do zakończenia.',
-        'zh-cn': '正在扫描...这可能需要一些时间;对于正在被轮询的固件,正常的轮询和写入会暂停,直到扫描完成。'
+    'Scanning block ': {
+        'en': 'Scanning block ',
+        'de': 'Scanne Block ',
+        'ru': 'Сканирование блока ',
+        'pt': 'Verificando bloco ',
+        'nl': 'Blok scannen ',
+        'fr': 'Analyse du bloc ',
+        'it': 'Scansione blocco ',
+        'es': 'Escaneando bloque ',
+        'pl': 'Skanowanie bloku ',
+        'zh-cn': '正在扫描块 '
+    },
+    'invalid block range': {
+        'en': 'invalid block range',
+        'de': 'ungültiger Blockbereich',
+        'ru': 'недопустимый диапазон блоков',
+        'pt': 'intervalo de blocos inválido',
+        'nl': 'ongeldig blokbereik',
+        'fr': 'plage de blocs invalide',
+        'it': 'intervallo di blocchi non valido',
+        'es': 'rango de bloques inválido',
+        'pl': 'nieprawidłowy zakres bloków',
+        'zh-cn': '无效的块范围'
     },
     'Scan failed: ': {
         'en': 'Scan failed: ',
