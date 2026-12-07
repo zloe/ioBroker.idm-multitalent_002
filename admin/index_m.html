@@ -126,7 +126,7 @@
             var $button = $('#scanButton');
             $button.prop('disabled', true);
             $status.text(_('Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.'));
-            sendTo(namespace, 'scanDataBlocks', { from: fromBlock, to: toBlock }, function (result) {
+            sendTo(adapter + '.' + instance, 'scanDataBlocks', { from: fromBlock, to: toBlock }, function (result) {
                 $button.prop('disabled', false);
                 if (!result || result.error) {
                     $status.text(_('Scan failed: ') + ((result && result.error) || _('unknown error')));

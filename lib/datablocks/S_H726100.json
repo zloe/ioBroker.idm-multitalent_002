@@ -132,7 +132,7 @@
                     "writable": true,
                     "function": 66,
                     "min": -10,
-                    "max": 40
+                    "max": 70
                 },
                 {
                     "statename": "Heizung.ExternerKontakt",
@@ -1261,7 +1261,7 @@
                     "factor": 1,
                     "writable": true,
                     "function": 49,
-                    "min": 5,
+                    "min": 0,
                     "max": 30
                 },
                 {
@@ -1407,7 +1407,7 @@
                     "writable": true,
                     "function": 62,
                     "min": 0,
-                    "max": 100
+                    "max": 6000
                 }
             ],
             "wireLength": 4

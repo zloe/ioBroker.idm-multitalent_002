@@ -77,6 +77,10 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.1 (2026-12-07)
+* (zloe) fixed: the "Scan data blocks" admin UI button added in 2.3.0 silently did nothing when clicked - it referenced a JavaScript variable (`namespace`) that doesn't exist on this adapter's (classic, non-React) config page, throwing before the request could even be sent. Now correctly addresses the instance via `adapter + '.' + instance`, the pattern this page's helper script (`adapter-settings.js`) actually provides
+* (zloe) widened several multi-year-old "estimated" `min`/`max` limits on S_H726100 (`Heizung.HGL-Temperatur`, `Kuehlung-A.Minimaltemperatur`, `Waermepumpe.MinimaldrehzahlLadepumpe`) that turned out to be too narrow for real-world values once 2.2.9's object metadata fix started actually enforcing them on existing installations, producing spurious "value outside range" warnings for perfectly normal readings
+
 ### 2.3.0 (2026-12-06)
 * (zloe) added a "Scan data blocks" diagnostic tool to the admin UI: probes a configurable range of data block ids (default `00`-`20` hex) against the connected control and offers the raw per-block results as a downloadable HTML report - useful to investigate a firmware the adapter doesn't support yet, or doesn't fully support (such as the newly-reported idm601100). If a known firmware is currently being polled, the scan pauses normal polling and any pending write until it finishes, then resumes automatically; for an unsupported firmware there is nothing to pause, since the adapter already does nothing in that case
 * (zloe) fixed a related protocol gap: the control's "no such block" rejection (seen as `01F101` on real idm601100 hardware, distinct from the `01F100` success ack) was previously misclassified as an unknown/unexpected response and triggered a full, noisy connection reset - it is now recognized on its own and handled gracefully, both during a block scan and in normal operation
