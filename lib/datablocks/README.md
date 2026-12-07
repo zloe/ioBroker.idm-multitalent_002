@@ -71,9 +71,13 @@ definition (if any) is kept in that case rather than guessing which one to use.
   * `definition` - array of fields:
     * `statename` - the ioBroker state created for this field (empty for padding/unused positions)
     * `field` - internal field name (only used for debugging/comments)
-    * `function` - the register id the multitalent control uses to identify this value; must be
-      unique within its data block (checked by validation - a collision has previously caused a
-      write meant for one field to land on another, see the 1.2.7 changelog entry)
+    * `function` - the register id the multitalent control uses to identify this value when
+      WRITING it: the write message addresses a register purely by this id, with no block number
+      in it at all, so it must be unique across the WHOLE file, not just within one data block
+      (checked by validation - a collision has previously caused a write meant for one field to
+      land on another, see the 1.2.7 changelog entry). `-1` marks a position that hasn't been
+      identified yet (or is padding) and is exempt from this check - several such positions may
+      share `-1`
     * `length` - 1 or 2 bytes on the wire
     * `factor` - raw value is divided/multiplied by this to get/set the real-world value
     * `writable` - whether the adapter subscribes to this state and sends changes back to the heat pump

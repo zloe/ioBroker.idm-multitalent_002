@@ -95,6 +95,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.6 (2026-12-07)
+* (zloe) fixed: the validation catching two fields that claim the same `function` (register) id only ever compared within one data block - but a write message (`IdmProtocol#create_set_value_message()`) addresses a register purely by this id, with no block number in it at all, so a collision across two *different* blocks was just as real a risk and went undetected. Extending the check to the whole file (not just automated - cross-checked by hand against every other bundled firmware first) found three: `S_H726100.json`'s `Heizkreis-C/D.MischerVorhanden` collided with its own `Kuehlung-B.Minimaltemperatur`/`Schaltdifferenz` (confirmed correct by matching `idm711100.json`/`idm712100.json`), and `idm701100.json`'s `Waermepumpe.MaximaleSpreizung` collided with its own `Waermepumpe.Ueberhoehung` (confirmed correct by matching `S_H726100.json`). None of the three affected fields were ever writable, so nothing was ever actually sent wrong - they're now marked `function: -1` (unidentified) until independently re-verified against real hardware
+
 ### 2.3.5 (2026-12-07)
 * (zloe) fixed: removed the "estimated" `min 0`/`max 1` limit on S_H726100's `Kuehlung-A.Freigabe` that caused spurious out-of-range warnings for legitimate hardware values (such as `10`). Comparing against `idm711100.json`/`idm712100.json`, which document the exact same register (same data block, same byte position, same `function` id), shows both deliberately leave it unbounded - the byte mapping itself is correct and agrees across all three firmware definitions, it was only the guessed 0/1 range on this one file that was never hardware-verified (the field may be a multi-value mode rather than a plain on/off flag)
 
