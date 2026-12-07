@@ -77,6 +77,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.4 (2026-12-07)
+* (zloe) fixed: the "Scan data blocks" tool ran the normal decode pipeline (`interpret_data()`, field updates, wireLength learning) on any scanned block that the connected firmware version already recognizes - the exact same processing, warnings included, as a live polled block. This is why a "Kuehlung-A.Freigabe"-style out-of-range warning could still appear during a scan even after 2.3.3 fixed the scan's pause of normal polling for its full duration: the warning came from the scan's own reply for that block, not from interleaved normal polling. A scan is meant to be a pure, read-only capture of the raw wire bytes - it now records only the raw reply for every block it probes, known or not, and never decodes or publishes a single field while scanning
+
 ### 2.3.3 (2026-12-07)
 * (zloe) fixed: the "Scan data blocks" admin UI button (2.3.2 made it scan one block per request instead of the whole range at once, to work around a long single round-trip getting lost) gave up pausing normal polling/writing for the whole scan - each one-block request only paused things for that one block, so normal polling (and its warnings) kept interleaving between blocks. It now starts the scan as a single, continuously-paused run over the whole range again via a new `startBlockScan` message (same as the very first version), and the admin page instead polls a separate, near-instant `getBlockScanProgress` message roughly once a second to show progress and know when it's done
 
