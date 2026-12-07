@@ -36,6 +36,9 @@ class FakeIdmSession {
     enqueueWrite(message) { this.enqueued.push(message); }
     /** @type {((blockIds: string[]) => Promise<any>) | undefined} set per-test via sinon.stub() */
     scanDataBlocks;
+    /** @type {{ index: number, blockIds: string[] } | null} mirrors the real IdmSession field a
+     * getBlockScanProgress poll reads while a scan is still running - null/undefined otherwise. */
+    blockScan = null;
 }
 
 /** A minimal stand-in for the @iobroker/adapter-core Adapter base class. */
@@ -326,52 +329,85 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             expect(adapter.sendTo.called).to.be.false;
         });
 
-        it('replies with an error if the session is not ready yet', async () => {
-            const bareAdapter = Object.create(Object.getPrototypeOf(adapter));
-            bareAdapter.session = null;
-            bareAdapter.sendTo = sinon.stub();
-            await bareAdapter.handleScanDataBlocksMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
-            expect(bareAdapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match(/not ready/) }), 'cb1')).to.be.true;
+        describe('startBlockScan - starts the scan but does not wait for it (see onMessage()\'s own comment for why)', () => {
+            it('replies with an error if the session is not ready yet', () => {
+                const bareAdapter = Object.create(Object.getPrototypeOf(adapter));
+                bareAdapter.session = null;
+                bareAdapter.sendTo = sinon.stub();
+                bareAdapter.handleStartBlockScanMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(bareAdapter.sendTo.calledOnceWith('admin.0', 'startBlockScan', sinon.match({ error: sinon.match(/not ready/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects an invalid block range instead of forwarding it to the session', () => {
+                session.scanDataBlocks = sinon.stub().resolves([]);
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: { from: '20', to: '00' } }); // from > to
+                expect(session.scanDataBlocks.called, 'should never even ask the session').to.be.false;
+                expect(adapter.sendTo.calledOnceWith('admin.0', 'startBlockScan', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+            });
+
+            it('replies with an error right away if a scan is already running, instead of pretending to start a second one', () => {
+                session.blockScan = { index: 1, blockIds: ['00', '01', '02'] };
+                session.scanDataBlocks = sinon.stub().resolves([]);
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(session.scanDataBlocks.called).to.be.false;
+                expect(adapter.sendTo.calledOnceWith('admin.0', 'startBlockScan', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+            });
+
+            it('expands the given from/to range into the full block id list, defaulting to 00-20 when omitted', () => {
+                session.scanDataBlocks = sinon.stub().returns(new Promise(() => {})); // never resolves - irrelevant here
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(session.scanDataBlocks.calledOnce).to.be.true;
+                const blockIds = session.scanDataBlocks.firstCall.args[0];
+                expect(blockIds).to.deep.equal(Array.from({ length: 0x21 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0')));
+            });
+
+            it('expands a custom from/to range', () => {
+                session.scanDataBlocks = sinon.stub().returns(new Promise(() => {}));
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: { from: '05', to: '08' } });
+                expect(session.scanDataBlocks.firstCall.args[0]).to.deep.equal(['05', '06', '07', '08']);
+            });
+
+            it('replies with { started: true, total } immediately, without waiting for the scan itself to finish', () => {
+                let resolveScan;
+                session.scanDataBlocks = sinon.stub().returns(new Promise(resolve => { resolveScan = resolve; }));
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: { from: '07', to: '07' } });
+                // Still pending - scanDataBlocks()'s own promise above was never resolved - and yet:
+                expect(adapter.sendTo.calledOnceWith('admin.0', 'startBlockScan', { started: true, total: 1 }, 'cb1')).to.be.true;
+                resolveScan([]); // avoid leaking a dangling promise into later tests
+            });
         });
 
-        it('rejects an invalid block range instead of forwarding it to the session', async () => {
-            session.scanDataBlocks = sinon.stub().resolves([]);
-            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '20', to: '00' } }); // from > to
-            await flush();
-            expect(session.scanDataBlocks.called, 'should never even ask the session').to.be.false;
-            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
-        });
+        describe('getBlockScanProgress - polled by the admin page until a scan started via startBlockScan is done', () => {
+            it('replies with an error if no scan has ever been started', () => {
+                adapter.onMessage({ command: 'getBlockScanProgress', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(adapter.sendTo.calledOnceWith('admin.0', 'getBlockScanProgress', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+            });
 
-        it('expands the given from/to range into the full block id list, defaulting to 00-20 when omitted', async () => {
-            session.scanDataBlocks = sinon.stub().resolves([]);
-            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
-            await flush();
-            expect(session.scanDataBlocks.calledOnce).to.be.true;
-            const blockIds = session.scanDataBlocks.firstCall.args[0];
-            expect(blockIds).to.deep.equal(Array.from({ length: 0x21 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0')));
-        });
+            it('reports { running: true, index, total } while session.blockScan is still set', () => {
+                session.blockScan = { index: 2, blockIds: ['00', '01', '02', '03'] };
+                adapter.onMessage({ command: 'getBlockScanProgress', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(adapter.sendTo.calledOnceWith('admin.0', 'getBlockScanProgress', { running: true, index: 2, total: 4 }, 'cb1')).to.be.true;
+            });
 
-        it('expands a custom from/to range', async () => {
-            session.scanDataBlocks = sinon.stub().resolves([]);
-            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '05', to: '08' } });
-            await flush();
-            expect(session.scanDataBlocks.firstCall.args[0]).to.deep.equal(['05', '06', '07', '08']);
-        });
+            it('reports the results and the connected firmware version once the scan has finished successfully', async () => {
+                const results = [{ block: '07', raw: '01F20007AABB', outcome: 'ok' }];
+                session.scanDataBlocks = sinon.stub().resolves(results);
+                adapter.idmControlVersion = 'idm701100';
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: { from: '07', to: '07' } });
+                await flush();
+                adapter.onMessage({ command: 'getBlockScanProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(adapter.sendTo.calledWith('admin.0', 'getBlockScanProgress',
+                    { running: false, done: true, results, version: 'idm701100' }, 'cb2')).to.be.true;
+            });
 
-        it('replies with the results and the connected firmware version on success', async () => {
-            const results = [{ block: '07', raw: '01F20007AABB', outcome: 'ok' }];
-            session.scanDataBlocks = sinon.stub().resolves(results);
-            adapter.idmControlVersion = 'idm701100';
-            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: { from: '07', to: '07' } });
-            await flush();
-            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', { results, version: 'idm701100' }, 'cb1')).to.be.true;
-        });
-
-        it('replies with an error (not a thrown/unhandled rejection) if the session rejects the scan - e.g. one already in progress', async () => {
-            session.scanDataBlocks = sinon.stub().rejects(new Error('a data block scan is already in progress'));
-            adapter.onMessage({ command: 'scanDataBlocks', from: 'admin.0', callback: 'cb1', message: {} });
-            await flush();
-            expect(adapter.sendTo.calledOnceWith('admin.0', 'scanDataBlocks', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+            it('reports an error (not a thrown/unhandled rejection) if the scan itself rejected', async () => {
+                session.scanDataBlocks = sinon.stub().rejects(new Error('something went wrong mid-scan'));
+                adapter.onMessage({ command: 'startBlockScan', from: 'admin.0', callback: 'cb1', message: {} });
+                await flush();
+                adapter.onMessage({ command: 'getBlockScanProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(adapter.sendTo.calledWith('admin.0', 'getBlockScanProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/something went wrong/) }), 'cb2')).to.be.true;
+            });
         });
     });
 

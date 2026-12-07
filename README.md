@@ -77,6 +77,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.3.3 (2026-12-07)
+* (zloe) fixed: the "Scan data blocks" admin UI button (2.3.2 made it scan one block per request instead of the whole range at once, to work around a long single round-trip getting lost) gave up pausing normal polling/writing for the whole scan - each one-block request only paused things for that one block, so normal polling (and its warnings) kept interleaving between blocks. It now starts the scan as a single, continuously-paused run over the whole range again via a new `startBlockScan` message (same as the very first version), and the admin page instead polls a separate, near-instant `getBlockScanProgress` message roughly once a second to show progress and know when it's done
+
 ### 2.3.2 (2026-12-07)
 * (zloe) fixed: the "Scan data blocks" admin UI button (just fixed in 2.3.1) scanned the whole requested block range in a single, long-running request/response round-trip - fine for a short range, but the default `00`-`20` (33 blocks) can take a minute or more overall, and a round-trip that long risks the admin connection losing track of that one pending callback long before the adapter is done, leaving the page stuck on "Scanning..." with nothing to show even though the scan itself finished normally in the background. It now does one short round-trip per block instead, with a live per-block progress indicator - no backend change needed, `scanDataBlocks()` already supported being called once per block just as well as once for a whole range
 

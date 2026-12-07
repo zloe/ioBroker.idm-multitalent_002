@@ -40,6 +40,13 @@ class IdmMultitalent002 extends utils.Adapter {
         this.connectedToIDM = false;
         /** @type {InstanceType<typeof IdmSession> | null} created in onReady(), once this.config is available */
         this.session = null;
+        // Set once a block scan started via the admin UI (see onMessage()) finishes, read (and left
+        // alone - a later getBlockScanProgress poll after it's already been reported just sees the
+        // same thing again) by handleGetBlockScanProgressMessage(); cleared again by the next
+        // handleStartBlockScanMessage(). null while no scan has finished yet (none ever run, or one
+        // is still running - see session.blockScan for that case instead).
+        /** @type {{ done: true, results: Array<{block: string, raw: string, outcome: string}>, version: string | undefined } | { done: true, error: string } | null} */
+        this.blockScanResult = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         // this.on('objectChange', this.onObjectChange.bind(this));
@@ -444,15 +451,30 @@ class IdmMultitalent002 extends utils.Adapter {
      * "Scan data blocks" button (see admin/index_m.html), which asks for a range of data block
      * ids to be probed against the connected control (see IdmSession#scanDataBlocks()'s own
      * comment for the full design) and sent back as a downloadable report.
+     *
+     * Two commands, not one: starting the scan and finding out how it's going are deliberately
+     * separate round-trips (`startBlockScan` returns immediately; the admin page then polls
+     * `getBlockScanProgress` every second or so until it's done) rather than one call that waits
+     * for the whole (possibly tens-of-seconds-long) scan to finish before replying. An earlier
+     * version did exactly that and it went through two broken iterations: first a single call
+     * covering the whole range, whose reply could arrive well after the admin connection had lost
+     * track of that one pending callback, leaving the page stuck forever with nothing to show even
+     * though the scan itself had finished fine; then one call PER BLOCK instead, which fixed that
+     * but gave up the "nothing else runs while a known firmware's being scanned" guarantee between
+     * every single block, since each call's own pause only lasts for that one block. This keeps
+     * session.scanDataBlocks() doing one single, continuously-paused run for the whole range again
+     * (same as the very first version), just reported back to the admin page without a round-trip
+     * anywhere near as long as that run itself.
      * @param {ioBroker.Message} obj
      */
     onMessage(obj) {
         if (typeof obj !== 'object' || !obj.command) return;
-        if (obj.command === 'scanDataBlocks') {
-            this.handleScanDataBlocksMessage(obj).catch(e => {
-                this.log.error('scanDataBlocks message handler failed: ' + e);
-                if (obj.callback) this.sendTo(obj.from, obj.command, { error: String((e && e.message) || e) }, obj.callback);
-            });
+        if (obj.command === 'startBlockScan') {
+            this.handleStartBlockScanMessage(obj);
+            return;
+        }
+        if (obj.command === 'getBlockScanProgress') {
+            this.handleGetBlockScanProgressMessage(obj);
             return;
         }
         if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
@@ -461,12 +483,14 @@ class IdmMultitalent002 extends utils.Adapter {
     /**
      * Builds the ['00', '01', ..., 'FF']-style block id list `obj.message.from`/`obj.message.to`
      * (both 2-hex-char strings, inclusive; default '00'/'20' - see admin/index_m.html) describes,
-     * runs it through session.scanDataBlocks(), and replies with `{ results, version }` (or
-     * `{ error }` if anything couldn't even be started - not connected yet, a scan already running,
-     * or an invalid range).
+     * and starts it via session.scanDataBlocks() WITHOUT awaiting it - replies right away with
+     * `{ started: true, total }` (or `{ error }` if it couldn't even be started - not connected
+     * yet, a scan already running, or an invalid range) so the admin page can start polling
+     * getBlockScanProgress. Whatever scanDataBlocks() eventually resolves/rejects with is stashed
+     * in this.blockScanResult for that poll to pick up - see its own comment.
      * @param {ioBroker.Message} obj
      */
-    async handleScanDataBlocksMessage(obj) {
+    handleStartBlockScanMessage(obj) {
         if (!this.session) {
             if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not ready yet' }, obj.callback);
             return;
@@ -478,17 +502,50 @@ class IdmMultitalent002 extends utils.Adapter {
             if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'invalid block range (expected two 2-hex-char ids, 00-FF, from <= to)' }, obj.callback);
             return;
         }
+        if (this.session.blockScan) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan is already in progress' }, obj.callback);
+            return;
+        }
         const blockIds = [];
         for (let b = from; b <= to; b++) blockIds.push(idm_u.get_hex_from_byte(b));
 
         this.log.info('block scan requested from the admin UI: blocks ' + blockIds[0] + '-' + blockIds[blockIds.length - 1] +
             ' (' + blockIds.length + ' total)' + (this.idmControlVersion ? ', firmware ' + this.idmControlVersion : ''));
-        try {
-            const results = await this.session.scanDataBlocks(blockIds);
-            if (obj.callback) this.sendTo(obj.from, obj.command, { results, version: this.idmControlVersion }, obj.callback);
-        } catch (e) {
-            if (obj.callback) this.sendTo(obj.from, obj.command, { error: String((e && e.message) || e) }, obj.callback);
+
+        this.blockScanResult = null;
+        this.session.scanDataBlocks(blockIds).then(results => {
+            this.blockScanResult = { done: true, results, version: this.idmControlVersion };
+        }).catch(e => {
+            this.blockScanResult = { done: true, error: String((e && e.message) || e) };
+        });
+
+        if (obj.callback) this.sendTo(obj.from, obj.command, { started: true, total: blockIds.length }, obj.callback);
+    }
+
+    /**
+     * Replies with how a scan started via handleStartBlockScanMessage() is doing: while
+     * session.blockScan is still set, `{ running: true, index, total }` (index is how many blocks
+     * have been scanned so far, i.e. where to resume counting progress from); once it's finished
+     * (session.blockScan is null again), whatever handleStartBlockScanMessage()'s scanDataBlocks()
+     * call stashed in this.blockScanResult - `{ running: false, done: true, results, version }` or
+     * `{ running: false, done: true, error }`. `{ error }` alone if no scan has ever been started.
+     * @param {ioBroker.Message} obj
+     */
+    handleGetBlockScanProgressMessage(obj) {
+        if (!obj.callback) return;
+        if (this.session && this.session.blockScan) {
+            this.sendTo(obj.from, obj.command, {
+                running: true,
+                index: this.session.blockScan.index,
+                total: this.session.blockScan.blockIds.length
+            }, obj.callback);
+            return;
         }
+        if (this.blockScanResult) {
+            this.sendTo(obj.from, obj.command, Object.assign({ running: false }, this.blockScanResult), obj.callback);
+            return;
+        }
+        this.sendTo(obj.from, obj.command, { error: 'no scan has been started' }, obj.callback);
     }
 
 }
