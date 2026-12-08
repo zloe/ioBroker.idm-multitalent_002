@@ -183,6 +183,15 @@ The serial protocol itself was reverse-engineered (RS422 sniffing, no official i
 ### Data block definitions
 The register/data-block layout for every supported control version (which fields exist, at which position, with which factor/length, and whether they may be written) lives in one JSON file per firmware version under [`lib/datablocks/`](lib/datablocks/) (e.g. `idm701100.json`), **not** in the adapter's code - `lib/idm_datablocks.js` only loads, matches and validates them. See [`lib/datablocks/README.md`](lib/datablocks/README.md) for the full file format and the (few) known min/max ranges.
 
+### Decoding or diffing a raw scan without the adapter
+[`tools/scan-tool.js`](tools/scan-tool.js) decodes a raw block payload - from the admin "Scan data blocks" tool or the `block X read ok (raw, ...)` debug log line - field by field against a firmware's data block definition, or diffs two such payloads (e.g. a setting's value before/after changing it on the control) to show exactly which bytes changed and which field(s) they belong to. It reuses `IdmProtocol`'s own definition loading and decode rules directly, so it never drifts from what a live read would show, and needs no running adapter or hardware connection:
+```
+node tools/scan-tool.js list
+node tools/scan-tool.js decode <version> <block> <hex>
+node tools/scan-tool.js diff   <version> <block> <hexBefore> <hexAfter>
+```
+It is a development tool only (not shipped with the adapter) - see the comment at the top of the file for the exact hex format and a worked example.
+
 ### Architecture
 `main.js` only wires the adapter lifecycle (config, ioBroker objects/states) together; the actual
 TCP connection and the request/response state machine that talks to the control (connect/
