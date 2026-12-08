@@ -49,7 +49,6 @@ class IdmMultitalent002 extends utils.Adapter {
         this.blockScanResult = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
-        // this.on('objectChange', this.onObjectChange.bind(this));
         this.on('message', this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
@@ -167,7 +166,6 @@ class IdmMultitalent002 extends utils.Adapter {
         this.stateNameMap.set(stateName, {
             function : functionNr, writable: writable, length: length, factor: factor, unit: unitOfMeasure, min: minVal, max: maxVal, block: block
         });
-        //this.log.debug('added to stateNameMap: ' + this.namespace + '.' + stateName + ' === ' + JSON.stringify(this.stateNameMap.get(stateName)));
         if (writable) {
             this.log.silly('subscribing to state ' + stateName + ' ***************');
             this.subscribeStates(stateName);
@@ -331,29 +329,6 @@ class IdmMultitalent002 extends utils.Adapter {
             native: {},
         });
 
-        /*
-        setState examples
-        you will notice that each setState will cause the stateChange event to fire (because of above subscribeStates cmd)
-         */
-        // the variable config is set to true as command (ack=false)
-        //await this.setStateAsync('configuration_text', this.config.tcpserverip);
-
-        // same thing, but the value is flagged "ack"
-        // ack should be always set to true if the value is received from or acknowledged from the target system
-        //await this.setStateAsync('config', { val: config.tcpserverip, ack: true });
-
-        // same thing, but the state is deleted after 30s (getState will return null afterwards)
-        //await this.setStateAsync('config', { val: config.tcpserverip, ack: true, expire: 30 });
-
-        // examples for the checkPassword/checkGroup functions
-        //let result = await this.checkPasswordAsync('admin', 'iobroker');
-        //this.log.info('check user admin pw iobroker: ' + result);
-
-        //result = await this.checkGroupAsync('admin', 'admin');
-        //this.log.info('check group user admin group admin: ' + result);
-
-        // limit restart frequencies to acceptable values
-
         this.setTimeout(() => { if (this.session) this.session.start(); }, this.initialConnectionDelay);
 
     }
@@ -375,22 +350,6 @@ class IdmMultitalent002 extends utils.Adapter {
         }
     }
 
-    // If you need to react to object changes, uncomment the following block and the corresponding line in the constructor.
-    // You also need to subscribe to the objects with `this.subscribeObjects`, similar to `this.subscribeStates`.
-    // /**
-    //  * Is called if a subscribed object changes
-    //  * @param {string} id
-    //  * @param {ioBroker.Object | null | undefined} obj
-    //  */
-    // onObjectChange(id, obj) {
-    //     if (obj) {
-    // The object was changed
-    //         this.log.info(`object ${id} changed: ${JSON.stringify(obj)}`);
-    //     } else {
-    // The object was deleted
-    //         this.log.info(`object ${id} deleted`);
-    //    }
-    // }
     /**
      * Validates a value against the field's min/max (if configured) and, if it passes,
      * enqueues it to be sent to the heat pump. A value that fails validation is never sent;
@@ -429,8 +388,6 @@ class IdmMultitalent002 extends utils.Adapter {
             // if the state is still not acknowledged and the state is one of interrest then we enqueue the change
             if (state.ack === false) {
                 const stateName = id.slice(this.namespace.length + 1);
-                //this.log.debug('checking for state "' + stateName + '" in stateMap, ...' + (this.stateNameMap.has(stateName)?' found' : 'not found'));
-
                 if (this.stateNameMap.has(stateName)) {
                     const definition = this.stateNameMap.get(stateName);
                     if (definition.writable) {
@@ -439,7 +396,6 @@ class IdmMultitalent002 extends utils.Adapter {
                     }
                 }
             }
-            //this.log.info(`state ${id} changed: ${state.val} (ack = ${state.ack})`);
         } else {
             // The state was deleted
             this.log.info(`state ${id} deleted`);
@@ -552,13 +508,11 @@ class IdmMultitalent002 extends utils.Adapter {
 
 if (require.main !== module) {
     // Export the constructor in compact mode
-    //this.log.info("using constructor with parameters");
     /**
      * @param {Partial<utils.AdapterOptions>} [options={}]
      */
     module.exports = (options) => new IdmMultitalent002(options);
 } else {
     // otherwise start the instance directly
-    //this.log.info("using default constructor");
     new IdmMultitalent002();
 }
