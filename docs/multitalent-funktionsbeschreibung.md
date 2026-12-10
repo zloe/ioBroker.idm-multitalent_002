@@ -176,3 +176,29 @@ Werten verglichen:
   bestätigte Funktions-Id für diese Firmware-Generation wäre ein Schreibversuch ein Schuss ins
   Blaue, der im schlimmsten Fall ein ganz anderes Register träfe. Die drei Kandidaten in Block 08
   bleiben weiterhin unidentifiziert.
+- **Abgleich gegen makkis Original-Referenzdaten** (`idm712-datatype.txt`, `idm750_Datatypes.xlsx` -
+  beide von Klaus erneut geteilt, speziell um die 23 Felder des Schreib-Lern-Presets
+  `heizkreis-bcd-kuehlung` zu prüfen): für Heizkreis-B und Kühlung-A/B - die einzigen Kreise, die
+  makkis Original-Dokumentation überhaupt kennt (kein Heizkreis C/D darin) - stimmen
+  `idm712100.json` und `idm750100.json` an jeder der 23 Stellen exakt mit Funktions-Id, Block,
+  Länge und Faktor überein, keine einzige Abweichung.
+  - **Wichtiger Fund, der die ursprüngliche "Kühlung-B.Freigabe"-Kandidaten-Hypothese für die drei
+    Block-08-Bytes oben widerlegt**: Funktion 70 ist auf der GESAMTEN neueren Firmware-Generation
+    (`S_H726100`, `idm750100`, `EVR752101` - alle drei stimmen überein) bereits real vergeben, und
+    zwar für `Heizkreis-C.Schnellabsenkung` - Teil eines sauberen, durchgehenden Blocks 68-101, mit
+    dem diese Generation ihre komplette Heizkreis-C/D-Erweiterung organisiert. Diese drei Dateien
+    definieren zusätzlich firmwareweit **keine einzige** `Kuehlung-*`-Funktion mehr (0 Treffer) -
+    ein starkes Indiz, dass diese Produktlinie aktive Kühlung gar nicht mehr unterstützt, statt sie
+    nur nicht dokumentiert zu haben. Der Schreib-Lern-Preset-Code hatte diesen Fund nicht selbst
+    erkannt, weil er beim Prüfen "ist Funktion 70 schon vergeben?" nur schreibbare Felder innerhalb
+    des eigenen Heizkreis-B/C/D-/Kühlung-A/B-Suchmusters zählte - `Heizkreis-C.Schnellabsenkung` ist
+    aber nicht schreibbar und fiel so durchs Raster. Behoben: der Kandidat wurde aus dem Preset
+    entfernt (jetzt 23 statt 24 Felder); eine zukünftige Kandidaten-Idee muss künftig gegen JEDE in
+    der Firmware vergebene Funktions-Id geprüft werden, nicht nur gegen das eigene Suchmuster.
+  - **Kleinerer, unkritischer Nebenfund** (rein lesend, betrifft nicht Klaus' eigene `S_H726100`):
+    `idm750100.json`/`EVR752101.json` ordnen Funktion 34 (`Heizkreis-B.RaumeinflussAuf`) Block 04
+    statt Block 05 zu - sowohl makkis Originaldaten als auch `S_H726100.json` selbst sind sich einig,
+    dass es Block 05 sein sollte. Da Schreibvorgänge nur über die Funktions-Id adressieren (nie über
+    die Blocknummer), hat das keinerlei Schreibrisiko; es könnte aber bedeuten, dass dieses eine
+    Feld bei `idm750100`/`EVR752101` falsch decodiert wird (unbestätigt, da für beide Firmwares
+    bisher keine Live-Hardware zur Verfügung steht - siehe README-Tabelle).
