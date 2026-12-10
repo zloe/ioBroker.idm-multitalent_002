@@ -222,19 +222,23 @@ Werten verglichen:
   Preset selbst - es baut sich ja aus dem, was die verbundene Firmware gerade als schreibbar
   deklariert.
 - **Raumeinfluss von / Raumeinfluss auf** (dieselben Fotos): diese beiden Felder sind entgegen
-  unserer bisherigen Annahme **keine Temperatur-Schwellwerte**, sondern ein
+  unserer ursprünglichen Annahme **keine Temperatur-Schwellwerte**, sondern ein
   Quelle-/Ziel-Auswahlfeld: "Raumeinfluss von" wählt, woher die Raumtemperatur für diesen Kreis
   kommt ("kein Raumfühler" / "vom Raumgerät" / "vom Bediengerät"), "Raumeinfluss auf" wählt,
-  auf welche(n) Heizkreis(e) dieser Fühler wirken soll ("kein Einfluss" / "Heizkreis A" /
-  "Heizkreis B" / "Heizkreis A und B" / ...). Bei Heizkreis A passt das noch zusammen
-  (`RaumeinflussVon = 1`, Panel zeigt "vom Raumgerät"), aber bei Heizkreis C/D sieht es nach einer
-  Vertauschung aus: das Panel zeigt für C "vom Bediengerät" und für D "kein Raumfühler", während
-  der ioBroker-Objektbaum zur selben Zeit `Heizkreis-C.RaumeinflussVon = 0` und
-  `Heizkreis-D.RaumeinflussVon = 2` zeigt - also genau andersherum, als man bei einer
-  durchgehenden Enum-Kodierung erwarten würde. Dasselbe Muster bei "Raumeinfluss auf": das Panel
-  zeigt für D ausdrücklich "Heizkreis D", der Adapter liest `Heizkreis-D.RaumeinflussAuf = 0`. Das
-  könnte (a) schlicht eine falsche Rate unsererseits bei der Enum-Zuordnung sein, (b) eine
-  zeitliche Verschiebung zwischen Foto und Objektbaum-Snapshot, oder (c) tatsächlich vertauschte
-  Funktions-Ids für Heizkreis C und D sein (96/97 bzw. 76/77 - genau die Art Copy-Paste-Fehler,
-  die am Anfang dieser ganzen Untersuchung vermutet wurde). Bisher **nicht** als `writable`
-  freigegeben, bis das mit Klaus geklärt ist.
+  auf welche(n) Heizkreis(e) dieser Fühler wirken soll (für das A/B-Paar: "kein Einfluss" /
+  "Heizkreis A" / "Heizkreis B" / "Heizkreis A und B"; für das C/D-Paar entsprechend mit C/D -
+  von Klaus bestätigt). Der erste Abgleich sah nach einer Vertauschung bei Heizkreis C/D aus,
+  war aber schlicht eine falsche Rate unsererseits bei der Reihenfolge der Enum-Werte - mit allen
+  vier Datenpunkten zusammen (Klaus' Rückfrage "Fotos und ioBroker sollten übereinstimmen!" war
+  der richtige Hinweis) löst sich das widerspruchsfrei auf zu **0 = vom Bediengerät, 1 = vom
+  Raumgerät, 2 = kein Raumfühler** (Heizkreis A: "vom Raumgerät" → 1; Heizkreis B und D: "kein
+  Raumfühler" → 2 bei beiden übereinstimmend; Heizkreis C: "vom Bediengerät" → 0 - keine einzige
+  Abweichung). `RaumeinflussVon` ist jetzt entsprechend `writable: true` mit `min`/`max` 0/2 (siehe
+  [`lib/datablocks/README.md`](../lib/datablocks/README.md) für die Enum-Dokumentation).
+
+  `RaumeinflussAuf` ist noch offen: alle bisher beobachteten Live-Werte lesen `0` - sowohl dort,
+  wo "kein Einfluss" eingestellt ist (Heizkreis B, C), als auch dort, wo ein Kreis auf sich selbst
+  wirkt (Heizkreis A → "Einfluss auf: Heizkreis A" = 0, Heizkreis D → "Einfluss auf: Heizkreis D"
+  = 0) - passt zur Arbeitshypothese "0 = keine Querschaltung konfiguriert", ist aber erst bestätigt,
+  sobald ein Kreis auf die Kombi-Option ("Heizkreis A und B" bzw. "Heizkreis C und D") steht und
+  der dann gelesene Rohwert bekannt ist. Bleibt bis dahin `writable: false`.

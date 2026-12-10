@@ -288,8 +288,10 @@
                     "description": "Raumeinfluss von",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 31
+                    "writable": true,
+                    "function": 31,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-A.RaumeinflussAuf",
@@ -666,8 +668,10 @@
                     "description": "Raumeinfluss von C",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 96
+                    "writable": true,
+                    "function": 96,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-D.RaumeinflussVon",
@@ -675,8 +679,10 @@
                     "description": "Raumeinfluss von D",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 97
+                    "writable": true,
+                    "function": 97,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-C.Kennlinie",
@@ -843,8 +849,10 @@
                     "description": "Raumeinfluss B von",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 32
+                    "writable": true,
+                    "function": 32,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussAuf",

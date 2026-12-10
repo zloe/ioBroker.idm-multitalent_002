@@ -119,6 +119,20 @@ are pre-filled in the bundled files:
 * Funktion externer Kontakt (field `telkontakt`): 0 = Betriebsartumschaltung (auf
   Dauernennbetrieb und Freigabe Speicherladung), 1 = direkte WP Steuerung, 2 =
   Rundsteuerempfaenger
+* Raumeinfluss von (fields `RaumeinflussVon` per Heizkreis): 0 = vom Bediengeraet, 1 = vom
+  Raumgeraet, 2 = kein Raumfuehler - resolved from four live data points on Klaus' S_H726100
+  (panel photos cross-checked against the ioBroker object values at the same moment, December
+  2026): Heizkreis-A showed "vom Raumgeraet" at raw 1, Heizkreis-B and -D both showed "kein
+  Raumfuehler" at raw 2 (consistent with each other), and Heizkreis-C showed "vom Bediengeraet"
+  at raw 0 - no contradiction across any of the four. `RaumeinflussAuf` (which circuit(s) that
+  reading is applied to - options are "kein Einfluss" / "Heizkreis A" / "Heizkreis B" /
+  "Heizkreis A und B" for the A/B pair, "kein Einfluss" / "Heizkreis C" / "Heizkreis D" /
+  "Heizkreis C und D" for the C/D pair) is a related, but NOT yet resolved, field: every live data
+  point seen so far reads raw 0, whether the panel showed "kein Einfluss" or the circuit's own
+  name (e.g. Heizkreis-A set to "Einfluss auf: Heizkreis A") - consistent with "0 = no cross-
+  circuit routing configured" but not yet confirmed, since no data point with the combined ("A
+  und B" / "C und D") option selected has been observed live yet. Still `writable: false` until
+  that's confirmed.
 
 Every other writable field in most bundled versions intentionally has no `min`/`max` set, because
 no verified hardware range is available.

@@ -255,8 +255,10 @@
                     "description": "Raumeinfluss A von",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 31
+                    "writable": true,
+                    "function": 31,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-A.RaumeinflussAuf",
@@ -430,8 +432,10 @@
                     "description": "Raumeinfluss B von",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 32
+                    "writable": true,
+                    "function": 32,
+                    "min": 0,
+                    "max": 2
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussAuf",
