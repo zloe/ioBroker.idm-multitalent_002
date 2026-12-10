@@ -81,6 +81,20 @@ definition (if any) is kept in that case rather than guessing which one to use.
     * `length` - 1 or 2 bytes on the wire
     * `factor` - raw value is divided/multiplied by this to get/set the real-world value
     * `writable` - whether the adapter subscribes to this state and sends changes back to the heat pump
+    * `locked` - optional, boolean, only meaningful alongside `"writable": false` (validation
+      rejects `locked: true` on a field also marked `writable: true` - that combination makes no
+      sense). Plain `"writable": false` with no `locked` flag is the ordinary case and means "not
+      currently modeled as writable here", which usually just reflects that nobody has confirmed
+      the field accepts a write on real hardware yet - it says nothing about whether the hardware
+      itself would refuse one. `locked: true` is the opposite situation: the field genuinely IS
+      writable on the real hardware, but the adapter deliberately does not expose it as writable
+      anyway, to rule out an accidental write nobody asked for. This is purely documentary - it
+      changes nothing about the adapter's behavior, which is still decided entirely by `writable` -
+      it exists so the two cases aren't confused with each other when reading or auditing a
+      definition file. See `lockedReason` below, and the main README's changelog for the
+      `Heizkreis-*.Schnellabsenkung` fields (the first case this was introduced for).
+    * `lockedReason` - optional, string. A short note on why a `locked: true` field is deliberately
+      not exposed as writable; only meaningful together with `locked: true`.
     * `min` / `max` - optional. When present, a write outside this range is rejected (logged,
       never sent to the heat pump, and the displayed value is reverted) instead of being
       forwarded. **Only add these once you are sure of the correct value for your hardware** -

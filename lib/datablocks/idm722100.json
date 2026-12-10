@@ -297,6 +297,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
+                    "locked": true,
+                    "lockedReason": "laut Klaus am echten Geraet tatsaechlich schreibbar, aber bewusst nicht als writable modelliert, um einen versehentlichen Schreibzugriff waehrend eines laufenden Nennbetrieb-zu-Sparbetrieb-Uebergangs zu verhindern (siehe docs/multitalent-funktionsbeschreibung.md, Abschnitt Schnellabsenkung)",
                     "function": 52
                 },
                 {
@@ -457,6 +459,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
+                    "locked": true,
+                    "lockedReason": "laut Klaus am echten Geraet tatsaechlich schreibbar, aber bewusst nicht als writable modelliert, um einen versehentlichen Schreibzugriff waehrend eines laufenden Nennbetrieb-zu-Sparbetrieb-Uebergangs zu verhindern (siehe docs/multitalent-funktionsbeschreibung.md, Abschnitt Schnellabsenkung)",
                     "function": 53
                 },
                 {

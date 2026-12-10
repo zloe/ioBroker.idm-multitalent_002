@@ -49,12 +49,20 @@ ausgeschaltet. Wie lange, ergibt sich aus dem eingestellten **Absenkfaktor** und
 (Absenkzeit in Minuten, nach oben auf 900 gedeckelt.) Wichtig für unsere Datenblock-Definitionen:
 der **Absenkfaktor** scheint laut dieser Tabelle nur die vier diskreten Werte 5/11/13/15
 anzunehmen, ist bei uns aber aktuell als `writable: false` ohne `min`/`max` modelliert (Funktion
-50/51/80/81 für Heizkreis A/B/C/D, siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md)) - die
-`Schnellabsenkung`-Felder (Funktion 52/53/70/71) sind vermutlich der live beobachtbare
-Status/die verbleibende Absenkzeit dieses Mechanismus, nicht die Einstellung selbst. Der
-Absenkfaktor-Teil ist inzwischen hardwareseitig bestätigt (siehe unten) - `Schnellabsenkung`
-selbst noch nicht, dafür müsste man einen tatsächlichen Nennbetrieb→Sparbetrieb-Übergang
-beobachten.
+50/51/80/81 für Heizkreis A/B/C/D, siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md)).
+
+Die `Schnellabsenkung`-Felder selbst (Funktion 52/53/70/71 für Heizkreis A/B/C/D) sind laut Klaus
+am echten Gerät tatsächlich schreibbar - wir haben sie in den Datenblock-Definitionen aber bewusst
+als `writable: false` modelliert, um einen versehentlichen Schreibzugriff während eines laufenden
+Nennbetrieb→Sparbetrieb-Übergangs zu verhindern (nicht, weil das Gerät den Schreibzugriff ablehnen
+würde). Das ist jetzt auch so markiert: `locked: true` plus `lockedReason` in den jeweiligen
+Feld-Definitionen (siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md) für die
+Konvention) - zur Abgrenzung von den vielen anderen `writable: false`-Feldern, bei denen einfach
+noch nicht bestätigt ist, ob ein Schreibzugriff überhaupt ankäme. Der Absenkfaktor-Teil ist
+inzwischen hardwareseitig bestätigt (siehe unten) - was genau beim Schreiben von Schnellabsenkung
+selbst passieren würde, ist (abgesehen von Klaus' Aussage zur grundsätzlichen Schreibbarkeit) noch
+nicht am lebenden Gerät beobachtet, dafür müsste man einen tatsächlichen
+Nennbetrieb→Sparbetrieb-Übergang begleiten.
 
 ### Sollwertbildung
 
