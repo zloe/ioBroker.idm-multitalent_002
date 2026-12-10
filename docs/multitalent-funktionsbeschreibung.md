@@ -51,8 +51,10 @@ der **Absenkfaktor** scheint laut dieser Tabelle nur die vier diskreten Werte 5/
 anzunehmen, ist bei uns aber aktuell als `writable: false` ohne `min`/`max` modelliert (Funktion
 50/51/80/81 für Heizkreis A/B/C/D, siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md)) - die
 `Schnellabsenkung`-Felder (Funktion 52/53/70/71) sind vermutlich der live beobachtbare
-Status/die verbleibende Absenkzeit dieses Mechanismus, nicht die Einstellung selbst. Beides bisher
-nicht hardwareseitig verifiziert, nur als Hinweis für eine spätere Überprüfung festgehalten.
+Status/die verbleibende Absenkzeit dieses Mechanismus, nicht die Einstellung selbst. Der
+Absenkfaktor-Teil ist inzwischen hardwareseitig bestätigt (siehe unten) - `Schnellabsenkung`
+selbst noch nicht, dafür müsste man einen tatsächlichen Nennbetrieb→Sparbetrieb-Übergang
+beobachten.
 
 ### Sollwertbildung
 
@@ -130,3 +132,32 @@ Vorher-/Nachher-Scans vom Bedienteil durchgeführt hat.
   separat beschriebenen **Rundsteuersignal**-Funktion: bei geschlossenem Kontakt wird die
   Wärmepumpe gesperrt (Heizungspumpen laufen weiter), bei offenem normal angesteuert.
 - **SMS-Fehlermeldungen**: optional per GSM-Modem im Störfall, separate Unterlagen.
+
+## Live-Abgleich gegen Klaus' Anlage (S_H726100, Dezember 2026)
+
+Klaus hat Fotos der Fachmann-Ebene seiner Anlage (Wärmepumpe, Bivalentbetrieb, Heizkreise,
+Raumtemperatureinfluss, Schnellabsenkung, PID-Regelung) mit den aktuell im Adapter angezeigten
+Werten verglichen:
+
+- **Absenkfaktor**: Panel und ioBroker zeigen für alle vier Heizkreise A/B/C/D übereinstimmend
+  5 - bestätigt Funktion 50/51/80/81 (siehe "Schnellabsenkung" oben) auf dieser Firmware direkt am
+  Gerät, nicht nur über den Quellenabgleich von 2.2.5.
+- **Schnellabsenkung** selbst zeigt aktuell bei allen vier Heizkreisen 0 (erwartet, da gerade kein
+  Nennbetrieb→Sparbetrieb-Übergang läuft) - die eigentliche Bedeutung dieses Feldes bleibt offen,
+  bis ein solcher Übergang tatsächlich beobachtet wird.
+- **PID-Regelung**: die Panel-Seite zeigt Proportionalteil 20, Integralteil 35, Differentialteil
+  10, Nachstellzeit 180, Vorhaltezeit 30, Deviation 100, Min. Drehzahl 2500 - exakt die Werte, die
+  `S_H726100.json`s bereits vorhandene (aber bisher `function: -1`, also ohne bekannte
+  Schreib-Register-Id) `PID.Proportional`/`PID.Integral`/`PID.Differential`/`PID.Nachstellzeit`/
+  `PID.Vorhaltezeit`/`PID.Deviation`/`PID.minDrehzahl`-Felder in Block 08 liefern. Das bestätigt
+  Byte-Position, Länge und Faktor dieser sieben Felder unabhängig vom Quellenabgleich und erhöht
+  damit auch das Vertrauen in die umliegende Blockstruktur - inklusive der `Kuehlung-A`/`Kuehlung-B`-
+  Felder und der noch unidentifizierten `padding3`/`padding4`/`padding5`-Positionen direkt davor
+  (die weiterhin wahrscheinlichsten Kandidaten für eine Kühlung-B-Freigabe o. Ä.). Panel zeigt
+  zusätzlich einen Wert "PID-out: 1728", für den wir noch kein Feld identifiziert haben - vermutlich
+  ein live berechneter Reglerausgang eher in einem Sensor- als im Settings-Block.
+- **Bivalentbetrieb**: bei Klaus auf "aus" (passt zu "beides gibt es in meiner Anlage nicht" aus
+  einer früheren Rückfrage), mit Zuschaltkriterium "zeitverzögert" eingestellt - das Panel zeigt
+  dafür "Bivalenzpunkt: 30 °C (Min)", also tatsächlich eine Zeit in Minuten, nicht Grad, genau wie
+  oben beschrieben (das Feld zeigt je nach gewähltem Kriterium wahlweise eine Temperatur oder eine
+  Zeit an).
