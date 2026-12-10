@@ -69,7 +69,12 @@ definition (if any) is kept in that case rather than guessing which one to use.
     Leaving this out just means it takes one extra confirming read to kick in after every restart,
     not that it never will.
   * `definition` - array of fields:
-    * `statename` - the ioBroker state created for this field (empty for padding/unused positions)
+    * `statename` - the ioBroker state created for this field (empty for padding/unused positions).
+      Also left empty for a field whose byte position turned out to be wrong - live-tested and
+      found to never actually reflect what its name claimed (see e.g. the retired
+      `Heizkreis-B/C/D.RaumeinflussAuf` positions in `S_H726100.json`, each left in place with
+      `function: -1` and a `description` explaining what it used to be, rather than deleted
+      outright, so the file keeps a record of why that byte offset is unused)
     * `field` - internal field name (only used for debugging/comments)
     * `function` - the register id the multitalent control uses to identify this value when
       WRITING it: the write message addresses a register purely by this id, with no block number

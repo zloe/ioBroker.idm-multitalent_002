@@ -203,13 +203,10 @@ Werten verglichen:
     aber nicht schreibbar und fiel so durchs Raster. Behoben: der Kandidat wurde aus dem Preset
     entfernt (jetzt 23 statt 24 Felder); eine zukünftige Kandidaten-Idee muss künftig gegen JEDE in
     der Firmware vergebene Funktions-Id geprüft werden, nicht nur gegen das eigene Suchmuster.
-  - **Kleinerer, unkritischer Nebenfund** (rein lesend, betrifft nicht Klaus' eigene `S_H726100`):
-    `idm750100.json`/`EVR752101.json` ordnen Funktion 34 (`Heizkreis-B.RaumeinflussAuf`) Block 04
-    statt Block 05 zu - sowohl makkis Originaldaten als auch `S_H726100.json` selbst sind sich einig,
-    dass es Block 05 sein sollte. Da Schreibvorgänge nur über die Funktions-Id adressieren (nie über
-    die Blocknummer), hat das keinerlei Schreibrisiko; es könnte aber bedeuten, dass dieses eine
-    Feld bei `idm750100`/`EVR752101` falsch decodiert wird (unbestätigt, da für beide Firmwares
-    bisher keine Live-Hardware zur Verfügung steht - siehe README-Tabelle).
+  - **Nachtrag (10. Dezember 2026) - der obige "kleinere Nebenfund" war die falsche Diagnose**: die
+    Live-Differenzscans weiter unten haben inzwischen gezeigt, dass nicht `idm750100`/`EVR752101`
+    falsch liegen, sondern `S_H726100.json` (und vier weitere Dateien) - siehe dort für die volle
+    Auflösung.
 - **Raumeinfluss / Anteil Raumeinfluss** (Dezember 2026, neue Fotos + ioBroker-Objektbaum von
   Klaus): beide Felder sind laut Klaus "am Bedienteil einstellbar" und damit am echten Gerät
   wirklich schreibbar - bestätigt durch exakten Live-Abgleich an Heizkreis A: Panel zeigt
@@ -236,9 +233,42 @@ Werten verglichen:
   Abweichung). `RaumeinflussVon` ist jetzt entsprechend `writable: true` mit `min`/`max` 0/2 (siehe
   [`lib/datablocks/README.md`](../lib/datablocks/README.md) für die Enum-Dokumentation).
 
-  `RaumeinflussAuf` ist noch offen: alle bisher beobachteten Live-Werte lesen `0` - sowohl dort,
-  wo "kein Einfluss" eingestellt ist (Heizkreis B, C), als auch dort, wo ein Kreis auf sich selbst
-  wirkt (Heizkreis A → "Einfluss auf: Heizkreis A" = 0, Heizkreis D → "Einfluss auf: Heizkreis D"
-  = 0) - passt zur Arbeitshypothese "0 = keine Querschaltung konfiguriert", ist aber erst bestätigt,
-  sobald ein Kreis auf die Kombi-Option ("Heizkreis A und B" bzw. "Heizkreis C und D") steht und
-  der dann gelesene Rohwert bekannt ist. Bleibt bis dahin `writable: false`.
+  `RaumeinflussAuf` war anfangs auf allen vier Heizkreisen `writable: false`, weil die ersten
+  gelesenen Rohwerte nicht zusammenpassten. Grund war kein Hardware-Rätsel, sondern eine falsche
+  Byte-Zuordnung in `S_H726100.json` selbst: die Felder, die als `Heizkreis-B/C/D.RaumeinflussAuf`
+  firmierten, lagen an Bytes, die sich bei keiner der vielen von Klaus live am Bedienteil
+  vorgenommenen Änderungen je bewegt haben.
+
+  Aufgelöst per Live-Differenzscan (10. Dezember 2026, Methode: vor/nach jeder gezielten
+  Panel-Änderung ein voller Blockscan 03-0E, Rohdaten nach Abzug des 4-Byte-Antwort-Headers
+  byteweise verglichen, `node tools/scan-tool.js diff <version> <block> <hexVorher> <hexNachher>`):
+  jeder Heizkreis hat sein eigenes 1-Byte-Register direkt bei Block 04, mit identischer
+  Codierung **0/1/2/3 = erste Option/zweite Option/Kombi/kein Einfluss** (Reihenfolge wie am
+  Bedienteil: "A, B, A+B, kein Einfluss" bzw. "C, D, C+D, kein Einfluss"):
+
+  - Heizkreis A: Byte 21 (Funktion 33) - war schon korrekt zugeordnet, keine Änderung nötig.
+  - Heizkreis B: Byte 22 - stand in `S_H726100.json` bisher fälschlich als
+    `Heizkreis-A.MischerVorhanden` (Funktion 42) drin; die bisherige `Heizkreis-B.RaumeinflussAuf`-
+    Definition (Funktion 34, Block 05) hat sich dagegen in keinem Scan je bewegt und wurde daher
+    ersatzlos stillgelegt. Interessant: `idm750100.json`/`EVR752101.json` hatten Funktion 34 schon
+    immer korrekt direkt auf Block 04 liegen (siehe Nachtrag oben) - `S_H726100` war die Ausnahme.
+  - Heizkreis C: Byte 45, Heizkreis D: Byte 46 - beide lagen bisher als ungenutztes "padding8"
+    (2 Byte) vor; die alten `Heizkreis-C/D.RaumeinflussAuf`-Definitionen (Funktion 76/77, andere
+    Byte-Position im selben Block) haben sich bei isolierten C- bzw. D-Tests nie bewegt und wurden
+    ebenfalls stillgelegt. Die Funktions-Ids 76/77 wandern mit auf die jetzt live bestätigte
+    Byte-Position, da sie schon vorher firmwareweit eindeutig für genau diesen Zweck reserviert
+    waren.
+
+  Dabei fiel noch eine Verriegelung auf, die Klaus selbst entdeckt hat: ein Heizkreis kann immer
+  nur von EINER Quelle gleichzeitig als Ziel beansprucht werden. Als C auf "Ziel: D" gestellt
+  wurde, sprang D's eigenes "Ziel: D" automatisch auf "kein Einfluss" zurück; als A wieder auf
+  "Ziel: A" (nur sich selbst) gestellt wurde, sprang B's "Ziel: A+B" automatisch auf "Ziel: B"
+  zurück. Beides unabhängig reproduziert, am A/B- wie am C/D-Paar.
+
+  Die Byte-Zuordnung ist damit für alle vier Heizkreise bestätigt und in `S_H726100.json`
+  korrigiert. `writable` bleibt vorerst trotzdem `false`: die Funktions-Id (nicht die
+  Byte-Position) ist das, was der Adapter beim Schreiben tatsächlich anspricht, und wurde für
+  diese drei korrigierten Felder noch nie live als Schreibpfad getestet (die Felder waren immer
+  nur lesend über den Blockscan sichtbar). Bevor das auf `writable: true` umgestellt wird, muss
+  das über den eingebauten Schreib-Lern-Mechanismus (Testwert schreiben, per Scan verifizieren,
+  zurücksetzen) noch verifiziert werden - offener Folgeschritt.

@@ -303,13 +303,13 @@
                     "function": 33
                 },
                 {
-                    "statename": "Heizkreis-A.MischerVorhanden",
-                    "field": "A_misch",
-                    "description": "mit Mischer A",
+                    "statename": "Heizkreis-B.RaumeinflussAuf",
+                    "field": "einflBauf",
+                    "description": "Raumeinfluss auf B",
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 42
+                    "function": 34
                 },
                 {
                     "statename": "Waermepumpe.MaximaleSpreizung",
@@ -441,13 +441,13 @@
                     "function": -1
                 },
                 {
-                    "statename": "Heizkreis-C.RaumeinflussAuf",
-                    "field": "einflCauf",
-                    "description": "Raumeinfluss auf C",
+                    "statename": "",
+                    "field": "einflCauf_unconfirmed",
+                    "description": "ungenutzt (frueher faelschlich als Raumeinfluss auf C gefuehrt)",
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 76
+                    "function": -1
                 },
                 {
                     "statename": "",
@@ -459,6 +459,24 @@
                     "function": -1
                 },
                 {
+                    "statename": "",
+                    "field": "einflDauf_unconfirmed",
+                    "description": "ungenutzt (frueher faelschlich als Raumeinfluss auf D gefuehrt)",
+                    "length": 1,
+                    "factor": 1,
+                    "writable": false,
+                    "function": -1
+                },
+                {
+                    "statename": "Heizkreis-C.RaumeinflussAuf",
+                    "field": "einflCauf",
+                    "description": "Raumeinfluss auf C",
+                    "length": 1,
+                    "factor": 1,
+                    "writable": false,
+                    "function": 76
+                },
+                {
                     "statename": "Heizkreis-D.RaumeinflussAuf",
                     "field": "einflDauf",
                     "description": "Raumeinfluss auf D",
@@ -466,15 +484,6 @@
                     "factor": 1,
                     "writable": false,
                     "function": 77
-                },
-                {
-                    "statename": "",
-                    "field": "padding8",
-                    "description": "padding8",
-                    "length": 2,
-                    "factor": 1,
-                    "writable": false,
-                    "function": -1
                 },
                 {
                     "statename": "Heizkreis-C.Raumeinfluss",
@@ -855,13 +864,13 @@
                     "max": 2
                 },
                 {
-                    "statename": "Heizkreis-B.RaumeinflussAuf",
-                    "field": "einflBauf",
-                    "description": "Raumeinfluss B auf",
+                    "statename": "",
+                    "field": "einflBauf_unconfirmed",
+                    "description": "ungenutzt (frueher faelschlich als Raumeinfluss auf B gefuehrt, falscher Block/Byte)",
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 34
+                    "function": -1
                 },
                 {
                     "statename": "Heizkreis-B.Absenkfaktor",
