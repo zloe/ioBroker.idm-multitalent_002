@@ -13,6 +13,8 @@ const utils = require('@iobroker/adapter-core');
 const IdmProtocol = require('./lib/idm-protocol');
 const idm_u = require('./lib/idm-utils');
 const { IdmSession } = require('./lib/idm-session');
+const { runWriteLearnTest } = require('./lib/write-learn');
+const { buildPreset, listPresets } = require('./lib/write-learn-presets');
 
 class IdmMultitalent002 extends utils.Adapter {
 
@@ -47,6 +49,21 @@ class IdmMultitalent002 extends utils.Adapter {
         // is still running - see session.blockScan for that case instead).
         /** @type {{ done: true, results: Array<{block: string, raw: string, outcome: string}>, version: string | undefined } | { done: true, error: string } | null} */
         this.blockScanResult = null;
+        // Set while a write-learn-mode run (see lib/write-learn.js, started via the admin UI's
+        // startWriteLearnTest message - see handleStartWriteLearnTestMessage()) is in progress.
+        // Distinct from session.writeLearnActive: that one is read by IdmSession itself (to pause
+        // normal polling - see its own comment), this one is read by handleGetWriteLearnProgress-
+        // Message() to know whether to report progress or the final result.
+        this.writeLearnRunning = false;
+        // Updated via runWriteLearnTest()'s onProgress callback while writeLearnRunning - which
+        // item (of how many) is currently being tested. Read by handleGetWriteLearnProgressMessage().
+        /** @type {{ index: number, total: number, label: string } | null} */
+        this.writeLearnProgress = null;
+        // Same role as blockScanResult, but for the write-learn run: set once runWriteLearnTest()
+        // resolves/rejects, read (and left alone) by handleGetWriteLearnProgressMessage(), cleared
+        // again by the next handleStartWriteLearnTestMessage().
+        /** @type {{ done: true, report: Array<object>, version: string | undefined } | { done: true, error: string } | null} */
+        this.writeLearnResult = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -362,6 +379,19 @@ class IdmMultitalent002 extends utils.Adapter {
     async sendValue(stateName, definition, value) {
         if (!definition.writable) return;
 
+        // A write-learn-mode run (see lib/write-learn.js) is actively probing writable fields on
+        // the real heat pump right now - refuse any OTHER write for its duration, the same way an
+        // out-of-range write is refused below, rather than letting it interleave with the run's
+        // own test/restore writes (which go straight through session.enqueueWrite(), bypassing
+        // this method entirely - see handleStartWriteLearnTestMessage()).
+        if (this.session && this.session.writeLearnActive) {
+            this.log.error(`refusing to send ${stateName} = ${value}: a write-learn test is currently running - try again once it finishes`);
+            if (this.lastAckedValue.has(stateName)) {
+                this.setIDMState(stateName, this.lastAckedValue.get(stateName));
+            }
+            return;
+        }
+
         const check = this.idm.checkValueRange(definition, value);
         if (!check.ok) {
             this.log.error(`refusing to send ${stateName} = ${value}: ${check.reason} - nothing was sent to the heatpump`);
@@ -433,6 +463,18 @@ class IdmMultitalent002 extends utils.Adapter {
             this.handleGetBlockScanProgressMessage(obj);
             return;
         }
+        if (obj.command === 'listWriteLearnPresets') {
+            this.handleListWriteLearnPresetsMessage(obj);
+            return;
+        }
+        if (obj.command === 'startWriteLearnTest') {
+            this.handleStartWriteLearnTestMessage(obj);
+            return;
+        }
+        if (obj.command === 'getWriteLearnProgress') {
+            this.handleGetWriteLearnProgressMessage(obj);
+            return;
+        }
         if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
     }
 
@@ -502,6 +544,102 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         this.sendTo(obj.from, obj.command, { error: 'no scan has been started' }, obj.callback);
+    }
+
+    /**
+     * Replies with the curated "write-learn mode" presets (see lib/write-learn-presets.js) the
+     * admin page can offer in its preset dropdown. Static metadata only - does not need a live
+     * connection, unlike actually starting a run.
+     * @param {ioBroker.Message} obj
+     */
+    handleListWriteLearnPresetsMessage(obj) {
+        if (obj.callback) this.sendTo(obj.from, obj.command, { presets: listPresets() }, obj.callback);
+    }
+
+    /**
+     * Starts a "write-learn mode" run (see lib/write-learn.js) for one curated preset (see lib/
+     * write-learn-presets.js) - same two-round-trip pattern as handleStartBlockScanMessage() (see
+     * its own comment for why): this replies right away with `{ started: true, total }`, and the
+     * admin page then polls getWriteLearnProgress.
+     *
+     * Requires BOTH a live connection to a firmware this adapter already knows the data layout
+     * for (the preset is built from that firmware's own live definition - see buildPreset()) AND
+     * the exact confirmation text "iDM" in the message, checked here, server-side - never trust
+     * the admin page's own input validation alone for something that is about to write real
+     * values to live heating hardware.
+     * @param {ioBroker.Message} obj
+     */
+    handleStartWriteLearnTestMessage(obj) {
+        if (!this.session || !this.idmControlVersion) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
+            return;
+        }
+        // Captured into a local const: TypeScript can't otherwise narrow this.session as non-null
+        // inside the closures below, and it also reads slightly clearer than `this.session` repeated
+        // five times for what is, for the rest of this call, one fixed session instance.
+        const session = this.session;
+        if (session.blockScan || this.writeLearnRunning) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan or write-learn test is already in progress' }, obj.callback);
+            return;
+        }
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        if (message.confirmation !== 'iDM') {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'confirmation text must be exactly "iDM"' }, obj.callback);
+            return;
+        }
+        const items = buildPreset(message.preset, this.idm, this.idmControlVersion);
+        if (!items) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown preset "' + message.preset + '"' }, obj.callback);
+            return;
+        }
+        if (!items.length) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'preset "' + message.preset + '" has no fields for firmware ' + this.idmControlVersion }, obj.callback);
+            return;
+        }
+
+        this.log.info('write-learn test requested from the admin UI: preset "' + message.preset + '", ' +
+            items.length + ' field(s), firmware ' + this.idmControlVersion);
+
+        this.writeLearnResult = null;
+        this.writeLearnProgress = { index: 0, total: items.length, label: items[0].label };
+        this.writeLearnRunning = true;
+        session.writeLearnActive = true;
+        runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
+            onProgress: (p) => { this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label }; },
+        }).then(report => {
+            this.writeLearnResult = { done: true, report, version: this.idmControlVersion };
+        }).catch(e => {
+            this.writeLearnResult = { done: true, error: String((e && e.message) || e) };
+        }).finally(() => {
+            // Always clear both flags, even on error - otherwise a crashed run would permanently
+            // wedge the adapter into refusing every future write (session.writeLearnActive) and
+            // into refusing to ever start another run (this.writeLearnRunning).
+            this.writeLearnRunning = false;
+            session.writeLearnActive = false;
+        });
+
+        if (obj.callback) this.sendTo(obj.from, obj.command, { started: true, total: items.length }, obj.callback);
+    }
+
+    /**
+     * Replies with how a run started via handleStartWriteLearnTestMessage() is doing - same
+     * shape convention as handleGetBlockScanProgressMessage(): `{ running: true, index, total,
+     * label }` while this.writeLearnRunning is still true; once it's finished, whatever was
+     * stashed in this.writeLearnResult (`{ running: false, done: true, report, version }` or
+     * `{ running: false, done: true, error }`). `{ error }` alone if no run has ever been started.
+     * @param {ioBroker.Message} obj
+     */
+    handleGetWriteLearnProgressMessage(obj) {
+        if (!obj.callback) return;
+        if (this.writeLearnRunning) {
+            this.sendTo(obj.from, obj.command, Object.assign({ running: true }, this.writeLearnProgress), obj.callback);
+            return;
+        }
+        if (this.writeLearnResult) {
+            this.sendTo(obj.from, obj.command, Object.assign({ running: false }, this.writeLearnResult), obj.callback);
+            return;
+        }
+        this.sendTo(obj.from, obj.command, { error: 'no write-learn test has been started' }, obj.callback);
     }
 
 }

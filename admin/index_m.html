@@ -41,6 +41,7 @@
             onChange(false);
             // reinitialize all the Materialize labels on the page if you are dynamically adding inputs:
             if (M) M.updateTextFields();
+            populateWriteLearnPresets();
         }
 
         // This will be called by the admin adapter when the user presses the save button
@@ -131,6 +132,144 @@
 
         function hexByte(n) {
             return ('0' + n.toString(16)).slice(-2).toUpperCase();
+        }
+
+        // ---- "Write-learn mode" diagnostic tool (see lib/write-learn.js / lib/write-learn-
+        // presets.js / main.js's handleStartWriteLearnTestMessage()) - for one curated preset's
+        // fields at a time, writes a small test value to the connected heat pump, checks exactly
+        // what changed across every data block, and restores the original value before moving on.
+        // Requires the connected firmware to be one this adapter already knows the data layout
+        // for (the preset is built from its own live definition), and the exact confirmation text
+        // "iDM" - checked again server-side, this input is not the actual safety gate.
+
+        // Builds a small, self-contained HTML report (no external resources), same spirit as
+        // buildScanReportHtml() above.
+        function changesToHtml(changes) {
+            if (!changes || !changes.length) return '(none)';
+            return changes.map(function (c) {
+                var funcPart = (c.func !== null && c.func !== undefined) ? ' [func=' + c.func + ']' : '';
+                var valuePart = (c.beforeValue !== null && c.afterValue !== null) ? ' (' + c.beforeValue + ' -&gt; ' + c.afterValue + ')' : '';
+                return escapeHtml(c.block) + ' ' + escapeHtml(c.label) + funcPart + ': ' +
+                    escapeHtml(c.beforeHex || '') + ' -&gt; ' + escapeHtml(c.afterHex || '') + valuePart;
+            }).join('<br>\n');
+        }
+
+        function buildWriteLearnReportHtml(version, presetLabel, report) {
+            var rows = [];
+            report.forEach(function (itemReport) {
+                var item = itemReport.item;
+                if (itemReport.outcome === 'error') {
+                    rows.push('<tr class="outcome-error">' +
+                        '<td>' + escapeHtml(item.label) + '</td>' +
+                        '<td>' + escapeHtml(item.function) + '</td>' +
+                        '<td>-</td><td>error</td>' +
+                        '<td colspan="2">' + escapeHtml(itemReport.error || '') + '</td>' +
+                        '</tr>');
+                    return;
+                }
+                itemReport.tests.forEach(function (t) {
+                    rows.push('<tr class="outcome-' + escapeHtml(t.outcome) + '">' +
+                        '<td>' + escapeHtml(item.label) + '</td>' +
+                        '<td>' + escapeHtml(item.function) + '</td>' +
+                        '<td>' + escapeHtml(t.testValue) + '</td>' +
+                        '<td>' + escapeHtml(t.outcome) + '</td>' +
+                        '<td>' + changesToHtml(t.changes) + '</td>' +
+                        '<td>' + (t.restored ? 'yes' : 'NO') + '</td>' +
+                        '</tr>');
+                    if (t.restoreChanges && t.restoreChanges.length) {
+                        rows.push('<tr class="outcome-restore-mismatch"><td colspan="6"><i>still different from baseline after the restore attempt:</i><br>\n' +
+                            changesToHtml(t.restoreChanges) + '</td></tr>');
+                    }
+                });
+            });
+            var needAttention = report.filter(function (r) {
+                return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
+            }).length;
+            return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+                '<title>idm-multitalent_002 write-learn test</title>\n' +
+                '<style>\n' +
+                'body { font-family: sans-serif; margin: 2em; }\n' +
+                'table { border-collapse: collapse; width: 100%; }\n' +
+                'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; vertical-align: top; }\n' +
+                'th { background: #eee; font-family: sans-serif; }\n' +
+                'tr.outcome-confirmed, tr.outcome-no-effect { background: #eaffea; }\n' +
+                'tr.outcome-collision, tr.outcome-ambiguous, tr.outcome-restore-mismatch, tr.outcome-error { background: #ffecec; }\n' +
+                '</style>\n</head>\n<body>\n' +
+                '<h1>idm-multitalent_002 write-learn test</h1>\n' +
+                '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
+                'Preset: <b>' + escapeHtml(presetLabel || '') + '</b><br>\n' +
+                'Fields tested: ' + report.length + ', needing attention: ' + needAttention + '<br>\n' +
+                'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Function</th><th>Test value</th><th>Outcome</th><th>Changes</th><th>Restored</th></tr></thead>\n<tbody>\n' +
+                rows.join('\n') + '\n</tbody>\n</table>\n' +
+                '<p>Any outcome other than "confirmed"/"no-effect" should be checked manually at the physical panel before relying on that field.</p>\n' +
+                '</body>\n</html>\n';
+        }
+
+        // Fills the preset dropdown from the adapter (see main.js's handleListWriteLearnPresets-
+        // Message()) - called once from load() below, same lifecycle as the rest of the page.
+        function populateWriteLearnPresets() {
+            sendToAdapterPromise('listWriteLearnPresets', {}).then(function (res) {
+                var $select = $('#writeLearnPreset');
+                $select.empty();
+                ((res && res.presets) || []).forEach(function (p) {
+                    $select.append($('<option>').val(p.name).text(p.label));
+                });
+                if (M) M.FormSelect.init($select[0]);
+            });
+        }
+
+        // Same two-round-trip pattern as startBlockScan() above (start, then poll) and for the
+        // same reason - see that function's own comment.
+        async function startWriteLearnTest() {
+            var preset = $('#writeLearnPreset').val();
+            var confirmation = $('#writeLearnConfirm').val();
+            var $status = $('#writeLearnStatus');
+            var $button = $('#writeLearnButton');
+
+            $button.prop('disabled', true);
+            $status.text(_('Running write-learn test... this writes small test values to the heat pump and pauses normal polling until it finishes.'));
+
+            var start = await sendToAdapterPromise('startWriteLearnTest', { preset: preset, confirmation: confirmation });
+            $('#writeLearnConfirm').val(''); // never leave the confirmation text sitting in the field
+            if (!start || start.error) {
+                $button.prop('disabled', false);
+                $status.text(_('Write-learn test failed: ') + ((start && start.error) || _('unknown error')));
+                return;
+            }
+
+            var progress;
+            for (; ;) {
+                await delay(1000);
+                progress = await sendToAdapterPromise('getWriteLearnProgress', {});
+                if (!progress || progress.error) {
+                    $button.prop('disabled', false);
+                    $status.text(_('Write-learn test failed: ') + ((progress && progress.error) || _('unknown error')));
+                    return;
+                }
+                if (progress.running) {
+                    $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
+                    continue;
+                }
+                break; // finished (progress.done)
+            }
+
+            $button.prop('disabled', false);
+            if (progress.error) {
+                $status.text(_('Write-learn test failed: ') + progress.error);
+                return;
+            }
+            var version = progress.version;
+            var report = progress.report;
+            var needAttention = report.filter(function (r) {
+                return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
+            }).length;
+            $status.text(_('Write-learn test complete: ') + report.length + ' ' + _('fields tested, ') +
+                needAttention + ' ' + _('need attention. Downloading report...'));
+            var presetLabel = $('#writeLearnPreset option:selected').text();
+            var html = buildWriteLearnReportHtml(version, presetLabel, report);
+            var filename = 'idm-multitalent_002-write-learn-' + (version || 'unknown') + '-' + Date.now() + '.html';
+            downloadTextFile(filename, html);
         }
 
         // Starts the scan (session.scanDataBlocks() - see its own comment) as ONE continuously-paused
@@ -254,6 +393,27 @@
             </div>
             <div class="col s12">
                 <span id="scanStatus"></span>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col s12">
+                <h6 class="translate">Write-learn mode (experimental)</h6>
+                <p class="translate">For one field at a time: writes a small, safe test value to the connected heat pump, re-reads every data block to see exactly what changed, then restores the original value before moving to the next field. Confirms that a field's function id really is wired to the right register - a wrong or colliding id would otherwise go unnoticed. Like Scan data blocks above, this pauses normal polling and writing for the whole run; only the selected preset's fields are tested, one at a time, always restored before continuing.</p>
+            </div>
+            <div class="col s6 input-field">
+                <select id="writeLearnPreset"></select>
+                <label class="translate">Preset</label>
+            </div>
+            <div class="col s6 input-field">
+                <input type="text" id="writeLearnConfirm" maxlength="3" autocomplete="off" />
+                <label for="writeLearnConfirm" class="translate">Type "iDM" to confirm - this will write real test values to the heat pump</label>
+            </div>
+            <div class="col s12">
+                <button id="writeLearnButton" class="btn waves-effect waves-light translate" type="button" onclick="startWriteLearnTest()">Start write-learn test</button>
+            </div>
+            <div class="col s12">
+                <span id="writeLearnStatus"></span>
             </div>
         </div>
     </div>

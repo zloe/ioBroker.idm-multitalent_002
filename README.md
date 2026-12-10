@@ -54,6 +54,47 @@ running. A value you change yourself is sent to the heat pump right away, but th
 as acknowledged once it's actually been read back on the next turn, so it can take a few seconds to
 visibly update.
 
+## Validating data block definitions (write-learn mode)
+
+Every writable value the adapter can send targets the heat pump by its "function" id - the real
+register address on the wire, with no block number in it at all (see
+[Architecture](#architecture) below). A data block definition can still be internally consistent
+(every function id unique within its own file, which the adapter already checks on every build) and
+yet have the WRONG id for some field - for example a copy-paste mistake made while adapting a
+definition from one firmware version to another, where the field name was updated but the function
+id underneath was accidentally left pointing at the previous firmware's register. Nothing in a plain
+file-consistency check can catch that; only actually writing to the real register and observing
+what changes can.
+
+That is what **write-learn mode** does, available in the admin UI right below "Scan data blocks":
+for a curated set of fields, one at a time, it
+
+1. reads every known data block as a baseline,
+2. writes a small, deliberately safe test value for the one field being checked,
+3. re-reads every data block again (not just the field's own block, since a write can land on any
+   register) and compares the two,
+4. and, whatever it finds, writes the original value back before moving on to the next field.
+
+The result for each field is one of: **confirmed** (exactly the intended field changed, nothing
+else), **no-effect** (nothing changed anywhere - this function id doesn't seem to do anything on
+this firmware), **collision** (the intended field changed along with something else, or something
+else changed instead - the id is wired to the wrong register), or **restore-mismatch** (a
+collision's restore write didn't fully undo the collateral change - needs a look at the physical
+panel). A **confirmed**/**no-effect** result needs no attention; anything else should be checked
+manually before relying on that field. All results download as an HTML report, the same way as a
+block scan's.
+
+Because this writes real values to real hardware, however briefly, it's gated behind typing the
+exact confirmation text **"iDM"** (checked by the adapter itself, not just the browser) before a run
+starts, and only the fields in the chosen preset are ever touched. The current preset,
+`heizkreis-bcd-kuehlung`, deliberately covers only Heizkreis-B/C/D and Kuehlung-A/B - circuits many
+installations don't have physically connected, so there is no real heating/cooling behavior that
+could be disrupted even if a field turned out to be wired wrong - plus one not-yet-defined candidate
+function id for a field (`Kuehlung-B.Freigabe`) that some other supported firmware's own definition
+already uses, but which doesn't appear in every firmware's JSON yet. A run pauses normal
+polling/writing for its whole duration and resumes automatically once it finishes, same as a block
+scan.
+
 ## Hardware setup
 You need an Ethernet-to-RS422 converter (also called a serial server or serial device server) to
 connect to the multitalent control - the adapter talks to it over the network (TCP), and it talks
@@ -95,6 +136,9 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.0 (2026-12-10)
+* (zloe) added a "write-learn mode" diagnostic to the admin UI, next to "Scan data blocks" (see [Validating data block definitions (write-learn mode)](#validating-data-block-definitions-write-learn-mode) below): for a curated set of fields it writes a small, safe test value to the connected heat pump, re-reads every data block to see exactly what changed, and restores the original value before moving to the next field - confirming that each field's "function" id (the real wire register address a write targets, with no block number in it at all) is genuinely wired to the right register, rather than just being unique within its own file (which 2.3.6 already validates, but can't catch a function id that's unique yet still wrong). The only preset so far, `heizkreis-bcd-kuehlung`, covers every writable Heizkreis-B/C/D and Kuehlung-A/B field - circuits many installations (including the maintainer's own) don't have physically installed, making them safe to probe with no real heating/cooling hardware to misbehave - plus one not-yet-defined candidate function id (`Kuehlung-B.Freigabe`, seen in other firmware's own definitions but missing from some). Requires typing the exact confirmation text "iDM" (checked server-side, not just in the browser) before anything is written, and pauses normal polling/writing for its whole run, same as a block scan; results download as an HTML report
+
 ### 2.3.7 (2026-12-08)
 * (zloe) internal cleanup, no functional change: removed two dead branches in `idm-protocol.js`'s `interpret_data()` that could never actually run (`IdmSession#receive_data()` always intercepts those replies earlier via `protocol_state()`), a test-only helper (`stringToUInt8Array`) that had ended up shipped in the runtime `idm-utils.js` instead of living with the one test file that uses it, and various leftover commented-out `@iobroker/create-adapter` template/debug code in `main.js`
 

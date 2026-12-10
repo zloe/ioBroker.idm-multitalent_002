@@ -494,6 +494,182 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
 
             expect(session.enqueued).to.be.empty;
         });
+
+        it('refuses a write while session.writeLearnActive is set, reverting the displayed value, like an out-of-range write', async () => {
+            await reportVersionAndCreateStates();
+            const id = `${adapter.namespace}.Heizkreis-A.Betriebsart`;
+
+            adapter.setIDMState('Heizkreis-A.Betriebsart', 1); // a previously accepted value
+            await flush();
+
+            session.writeLearnActive = true;
+            adapter.onStateChange(id, { val: 2, ack: false });
+            await flush();
+
+            expect(session.enqueued, 'a write-learn run owns the write queue right now').to.be.empty;
+            expect(adapter.states.get(id)).to.deep.equal({ val: 1, ack: true });
+            expect(adapter.log.error.calledOnce).to.be.true;
+            expect(adapter.log.error.firstCall.args[0]).to.match(/write-learn test is currently running/);
+        });
+    });
+
+    describe('onMessage (admin UI "write-learn mode" - see lib/write-learn.js)', () => {
+        let wlAdapter, wlSession, runWriteLearnTestStub, buildPresetStub, listPresetsStub;
+
+        beforeEach(async () => {
+            FakeIdmSession.instances = [];
+            runWriteLearnTestStub = sinon.stub();
+            buildPresetStub = sinon.stub();
+            listPresetsStub = sinon.stub().returns([{ name: 'heizkreis-bcd-kuehlung', label: 'Heizkreis B/C/D + Kühlung A/B' }]);
+
+            const createAdapter = proxyquire('./main.js', {
+                '@iobroker/adapter-core': { Adapter: FakeAdapterBase, '@noCallThru': true },
+                './lib/idm-session': { IdmSession: FakeIdmSession, '@noCallThru': true },
+                './lib/write-learn': { runWriteLearnTest: runWriteLearnTestStub, '@noCallThru': true },
+                './lib/write-learn-presets': { buildPreset: buildPresetStub, listPresets: listPresetsStub, '@noCallThru': true },
+            });
+            wlAdapter = createAdapter({
+                config: { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90 },
+            });
+            clock.runMicrotasks();
+            await flush();
+            wlSession = FakeIdmSession.instances[0];
+            wlAdapter.idmControlVersion = 'idm701100'; // pretend a known firmware is already connected
+        });
+
+        it('listWriteLearnPresets replies with the available presets (static metadata, no session needed)', () => {
+            wlAdapter.onMessage({ command: 'listWriteLearnPresets', from: 'admin.0', callback: 'cb1' });
+            expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'listWriteLearnPresets',
+                { presets: [{ name: 'heizkreis-bcd-kuehlung', label: 'Heizkreis B/C/D + Kühlung A/B' }] }, 'cb1')).to.be.true;
+        });
+
+        describe('startWriteLearnTest', () => {
+            it('replies with an error if the session is not ready yet', () => {
+                const bareAdapter = Object.create(Object.getPrototypeOf(wlAdapter));
+                bareAdapter.session = null;
+                bareAdapter.sendTo = sinon.stub();
+                bareAdapter.handleStartWriteLearnTestMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(bareAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
+            });
+
+            it('replies with an error if no firmware version is known yet, without ever building the preset', () => {
+                wlAdapter.idmControlVersion = undefined;
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
+                expect(buildPresetStub.called).to.be.false;
+            });
+
+            it('rejects a run if a data block scan is already in progress', () => {
+                wlSession.blockScan = { index: 1, blockIds: ['00'] };
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+                expect(buildPresetStub.called).to.be.false;
+            });
+
+            it('rejects starting a second run while one is already running', () => {
+                runWriteLearnTestStub.returns(new Promise(() => { })); // never resolves
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb2')).to.be.true;
+                expect(runWriteLearnTestStub.calledOnce, 'the second request must never actually start a second run').to.be.true;
+            });
+
+            it('rejects a wrong or missing confirmation text, server-side, without ever building the preset', () => {
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'idm' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/confirmation/) }), 'cb1')).to.be.true;
+                expect(buildPresetStub.called).to.be.false;
+
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { preset: 'heizkreis-bcd-kuehlung' } }); // missing entirely
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/confirmation/) }), 'cb2')).to.be.true;
+            });
+
+            it('rejects an unknown preset name', () => {
+                buildPresetStub.returns(null);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'nope', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/unknown preset/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects a preset that builds no fields for the connected firmware', () => {
+                buildPresetStub.returns([]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/no fields/) }), 'cb1')).to.be.true;
+            });
+
+            it('replies with { started: true, total } immediately and sets session.writeLearnActive for the duration of the run', async () => {
+                let resolveRun;
+                runWriteLearnTestStub.returns(new Promise(resolve => { resolveRun = resolve; }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', { started: true, total: 1 }, 'cb1')).to.be.true;
+                expect(wlSession.writeLearnActive, 'should be set as soon as the run starts, not only once it finishes').to.be.true;
+
+                resolveRun([{ item: { label: 'A' }, outcome: 'ok', tests: [] }]);
+                await flush();
+                expect(wlSession.writeLearnActive, 'must be cleared again once the run resolves').to.be.false;
+                expect(wlAdapter.writeLearnRunning).to.be.false;
+            });
+
+            it('clears session.writeLearnActive and writeLearnRunning even if the run itself rejects', async () => {
+                let rejectRun;
+                runWriteLearnTestStub.returns(new Promise((resolve, reject) => { rejectRun = reject; }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                rejectRun(new Error('a write did not finish sending within 20000ms'));
+                await flush();
+
+                expect(wlSession.writeLearnActive, 'a crashed run must not permanently wedge every future write').to.be.false;
+                expect(wlAdapter.writeLearnRunning, 'a crashed run must not permanently block starting another one').to.be.false;
+            });
+        });
+
+        describe('getWriteLearnProgress', () => {
+            it('replies with an error if no run has ever been started', () => {
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb1', message: {} });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'getWriteLearnProgress', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+            });
+
+            it('reports { running: true, index, total, label } while the run is in progress', () => {
+                const items = [
+                    { label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 },
+                    { label: 'B', function: 2, length: 1, factor: 1, testDelta: 1 },
+                ];
+                buildPresetStub.returns(items);
+                runWriteLearnTestStub.callsFake((_session, _idm, _version, _items, opts) => {
+                    opts.onProgress({ index: 1, total: 2, item: items[1] });
+                    return new Promise(() => { });
+                });
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
+                    { running: true, index: 1, total: 2, label: 'B' }, 'cb2')).to.be.true;
+            });
+
+            it('reports the report and connected firmware version once the run finished successfully', async () => {
+                const report = [{ item: { label: 'A' }, outcome: 'ok', tests: [{ testValue: 1, outcome: 'confirmed', changes: [], restored: true }] }];
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                runWriteLearnTestStub.resolves(report);
+
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                await flush();
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
+                    { running: false, done: true, report, version: 'idm701100' }, 'cb2')).to.be.true;
+            });
+
+            it('reports an error (not a thrown/unhandled rejection) if the run itself rejected', async () => {
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                runWriteLearnTestStub.rejects(new Error('a write did not finish sending'));
+
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                await flush();
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/did not finish sending/) }), 'cb2')).to.be.true;
+            });
+        });
     });
 
     describe('custom data blocks directory', () => {

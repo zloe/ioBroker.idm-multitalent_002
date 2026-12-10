@@ -32,7 +32,7 @@
 'use strict';
 
 const IdmProtocol = require('../lib/idm-protocol');
-const idm_utils = require('../lib/idm-utils');
+const { decodeFields, fieldLabel, diffFields } = require('../lib/field-diff');
 
 /** A freshly initialized IdmProtocol loaded with only the bundled data block definitions (no
  * "Custom data blocks directory" override - this tool always looks at what ships with the
@@ -50,47 +50,10 @@ function listVersionsAndBlocks(proto) {
     }
 }
 
-/**
- * Decodes one block's raw hex payload field by field against `definition` (as returned by
- * IdmProtocol#getDefinition()), mirroring IdmProtocol#parseProtocol()'s own byte layout and
- * factor handling exactly.
- * @param {any[]} definition
- * @param {string} hex
- * @returns {{rows: Array<{offset: number, entry: any, rawHex: string|null, raw: number|null, value: number|null}>, leftover: string}}
- */
-function decodeFields(definition, hex) {
-    const rows = [];
-    let pos = 0;
-    for (const entry of definition) {
-        const nextPos = pos + entry.length * 2;
-        const rawHex = hex.length >= nextPos ? hex.slice(pos, nextPos) : null;
-        /** @type {number|null} */
-        let raw = null;
-        /** @type {number|null} */
-        let value = null;
-        if (rawHex !== null) {
-            raw = entry.length === 1 ? idm_utils.get_byte(rawHex) : idm_utils.get_int(rawHex);
-            value = raw * entry.factor;
-        }
-        rows.push({ offset: pos / 2, entry, rawHex, raw, value });
-        pos = nextPos;
-    }
-    const leftover = hex.length > pos ? hex.slice(pos) : '';
-    return { rows, leftover };
-}
-
-/** Short human label for one field definition entry: name plus function id/writability, or an
- * explicit "(unidentified/padding)" marker for a `function: -1` position with no state name -
- * exactly the positions still under investigation (see lib/datablocks/README.md's `-1` marker). */
-function fieldLabel(entry) {
-    if (entry.function === -1 && (!entry.statename || entry.statename.length === 0)) {
-        return '(unidentified/padding)';
-    }
-    const name = entry.statename || entry.field || '(unnamed)';
-    const func = entry.function === -1 ? 'func=-1 (none)' : 'func=' + entry.function;
-    const rw = entry.writable ? 'writable' : 'read-only';
-    return name + '  [' + func + ', ' + rw + ']';
-}
+// decodeFields()/fieldLabel() used to be defined here; they now live in lib/field-diff.js (a
+// shipped lib file, unlike this tool) so lib/write-learn.js's admin "write-learn mode" feature can
+// reuse the exact same decode/diff logic without depending on anything under tools/, which is
+// never part of the published package. Re-imported above, kept exported below unchanged.
 
 function printDecode(definition, hex) {
     const { rows, leftover } = decodeFields(definition, hex);
@@ -106,26 +69,14 @@ function printDecode(definition, hex) {
 }
 
 function printDiff(definition, hexBefore, hexAfter) {
-    const before = decodeFields(definition, hexBefore);
-    const after = decodeFields(definition, hexAfter);
-    const count = Math.max(before.rows.length, after.rows.length);
-    let anyChange = false;
-    for (let i = 0; i < count; i++) {
-        const b = before.rows[i];
-        const a = after.rows[i];
-        if (!b || !a) continue;
-        if (b.rawHex !== a.rawHex) {
-            anyChange = true;
-            const offsetStr = 'byte ' + String(a.offset).padStart(2, '0') + ' (' + a.entry.length + 'B)';
-            console.log(offsetStr + '  ' + (b.rawHex || '?') + ' -> ' + (a.rawHex || '?') +
-                '   (' + b.value + ' -> ' + a.value + ')  ' + fieldLabel(a.entry));
-        }
+    const { changes, leftoverChanged, beforeLeftover, afterLeftover } = diffFields(definition, hexBefore, hexAfter);
+    for (const c of changes) {
+        const offsetStr = 'byte ' + String(c.offset).padStart(2, '0') + ' (' + c.entry.length + 'B)';
+        console.log(offsetStr + '  ' + (c.beforeHex || '?') + ' -> ' + (c.afterHex || '?') +
+            '   (' + c.beforeValue + ' -> ' + c.afterValue + ')  ' + fieldLabel(c.entry));
     }
-    if (before.leftover !== after.leftover) {
-        anyChange = true;
-        console.log('trailing bytes changed: ' + before.leftover + ' -> ' + after.leftover);
-    }
-    if (!anyChange) console.log('no byte differences found');
+    if (leftoverChanged) console.log('trailing bytes changed: ' + beforeLeftover + ' -> ' + afterLeftover);
+    if (!changes.length && !leftoverChanged) console.log('no byte differences found');
 }
 
 function main(argv) {
