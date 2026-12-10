@@ -1,0 +1,132 @@
+# Funktionsbeschreibung Multitalent-Regler (Zusammenfassung)
+
+Zusammenfassung der Seiten 44–46 der offiziellen "Funktionsbeschreibung vom Multitalent-Regler"
+(IDM-Energiesysteme GmbH, A-9971 Matrei in Osttirol) - in eigenen Worten, als Arbeitsgrundlage für
+die Datenblock-Definitionen in diesem Repo, kein Ersatz für die Originalanleitung. Quelle: von
+Klaus bereitgestellte Scans der Originalseiten.
+
+## Heizkreise
+
+Je nach Anlagenschema laufen Heizkreise als **Pumpenheizkreis** (Temperaturregelung nur über
+Ein-/Ausschalten der Wärmepumpe, größere Temperaturschwankungen) oder als **Mischerkreis**
+(empfohlen - Regelung über einen Mischer, kleinere Schwankungen).
+
+Betriebsarten je Heizkreis: nach Heizprogramm (bis zu 3 Heizzeiten/Tag, Standard 06:00-22:00 Uhr),
+Dauer-Nennbetrieb (Standard 20°C), Dauer-Sparbetrieb (Standard 16°C), aus (nur Frostschutz aktiv),
+Konstanttemperaturbetrieb. Deckt sich mit der bereits im Adapter dokumentierten Enum für
+`betrieb_A`/`betrieb_B`/`Betrieb_C`/`Betrieb_D` (siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md))
+- dort kommt als sechster Wert noch "Kühlen" dazu, der in dieser Funktionsbeschreibung nicht
+erwähnt wird (vermutlich eine spätere Erweiterung).
+
+### Kennlinie
+
+Die Soll-Vorlauftemperatur ergibt sich aus der Außentemperatur und der eingestellten
+**Steilheit der Kennlinie** (2-25): je höher die Steilheit, desto stärker steigt die
+Vorlauftemperatur bei sinkender Außentemperatur.
+
+![Kennlinie Heizkreis](images/kennlinie-heizkreis.png)
+
+### Raumtemperatureinfluss
+
+Bei aktiviertem Raumtemperatureinfluss wird die Soll-Vorlauftemperatur nachjustiert: Raum zu
+kalt → höher, Raum zu warm → niedriger. Die Stärke der Korrektur hängt von der Steilheit der
+Kennlinie und einem einstellbaren Anteil ab (10%-150%, entspricht Faktor 0,1-1,5 für die
+Raumtemperaturabweichung).
+
+### Schnellabsenkung
+
+Beim Übergang vom Nennbetrieb in den Sparbetrieb wird die Heizkreispumpe für einige Stunden
+ausgeschaltet. Wie lange, ergibt sich aus dem eingestellten **Absenkfaktor** und der aktuellen
+**Außentemperatur**:
+
+| Absenkfaktor | -10°C | -5°C | 0°C | 5°C | 10°C | 15°C |
+| ------------ | ----- | ---- | --- | --- | ---- | ---- |
+| 5            | 0     | 75   | 150 | 225 | 300  | 375  |
+| 11           | 0     | 165  | 330 | 495 | 660  | 825  |
+| 13           | 0     | 195  | 390 | 585 | 780  | 900  |
+| 15           | 0     | 225  | 450 | 675 | 900  | 900  |
+
+(Absenkzeit in Minuten, nach oben auf 900 gedeckelt.) Wichtig für unsere Datenblock-Definitionen:
+der **Absenkfaktor** scheint laut dieser Tabelle nur die vier diskreten Werte 5/11/13/15
+anzunehmen, ist bei uns aber aktuell als `writable: false` ohne `min`/`max` modelliert (Funktion
+50/51/80/81 für Heizkreis A/B/C/D, siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md)) - die
+`Schnellabsenkung`-Felder (Funktion 52/53/70/71) sind vermutlich der live beobachtbare
+Status/die verbleibende Absenkzeit dieses Mechanismus, nicht die Einstellung selbst. Beides bisher
+nicht hardwareseitig verifiziert, nur als Hinweis für eine spätere Überprüfung festgehalten.
+
+### Sollwertbildung
+
+Die Soll-Vorlauftemperatur ergibt sich aus: gedämpfter Außentemperatur, Steilheit der Kennlinie,
+eingestellter Raumtemperatur, Maximal-/Minimaltemperaturbegrenzung und ggf. Raumeinfluss. Nach
+oben begrenzt durch die Maximaltemperatur des jeweiligen Heizkreises, während der
+Nennbetriebszeit nach unten durch dessen Minimaltemperatur.
+
+## Einschaltbedingungen für die Wärmepumpe
+
+**Wärmepumpenfreigabe** (generelle Voraussetzung): Außentemperatur über der eingestellten
+Ausschalttemperatur, keine Sperrzeit, keine Druckschalterstörung, keine Thermorelaisstörung.
+
+Zuschaltung für die Raumheizung erfolgt bei Bedarf - innerhalb einer Speicherladezeit sofort,
+außerhalb verzögert um die eingestellte Zuschaltzeit (jeweils nur wenn "automatische
+WP-Zuschaltung" aktiv ist). Zuschaltung für die Speicherladung nur, wenn die Speichertemperatur
+unter 46°C **und** unter dem eingestellten Warmwasser-Sollwert liegt.
+
+## Ausschaltbedingungen für die Wärmepumpe
+
+Raumheizungsbetrieb: Laufzeit größer als Mindestlaufzeit, oder Rücklauftemperatur um die halbe
+Schaltdifferenz über der Soll-Vorlauftemperatur. Speicherladebetrieb: Speichertemperatur 10K über
+der Warmwasser-Zapftemperatur, oder Speichertemperatur erreicht 55°C, oder
+Maximaltemperaturbegrenzung greift.
+
+**Sperrzeit**: bei Beginn einer eingestellten Sperrzeit wird die Wärmepumpe unabhängig vom
+aktuellen Betriebszustand ausgeschaltet.
+
+**Störungsabschaltung**: bei 3 Hochdruck-, Niederdruck- oder Thermorelaisabschaltungen innerhalb
+von 24 Stunden wird die Wärmepumpe gesperrt und der Störmeldeausgang aktiviert (rote LED am
+Bedienteil, zusätzliche Störmeldeleuchte bei mehrfachen Störungen). Quittierung durch
+Aus-/Wiedereinschalten der Regelung.
+
+## Bivalentbetrieb
+
+Steuert die Zuschaltung einer 2. Wärmeerzeugerstufe:
+
+- **Bivalent-Betriebsarten**: Aus / Alternativ (beide Stufen nie gleichzeitig - Stufe 1 wird
+  gesperrt, Stufe 2 freigegeben) / Parallel (beide können gleichzeitig laufen, Stufe 2 wird bei
+  Bedarf zusätzlich angesteuert).
+- **Bivalent-Zuschaltkriterium**: außentemperaturabhängig (unter Bivalenzpunkt, z. B. < 0°C),
+  soll-vorlauftemperaturabhängig (über Bivalenzpunkt, z. B. > 50°C), oder zeitverzögert (misst die
+  Rücklauftemperaturänderung über 5 Minuten und berechnet, ob die geforderte Temperatur innerhalb
+  der eingestellten Bivalenzzeit erreichbar ist - wenn nein, wird sofort zugeschaltet).
+- **Bivalenzpunkt/Bivalenzzeit**: eine Temperatur (°C) bei den ersten beiden Kriterien, eine Zeit
+  (Minuten) beim zeitverzögerten Kriterium.
+- **Betriebsstundenausgleich**: nur bei zwei Wärmepumpen, Betriebsart Parallel + Kriterium
+  zeitverzögert - die Wärmeerzeugerstufe mit weniger Betriebsstunden wird bevorzugt als Stufe 1
+  angesteuert (da nur diese mit Heißgas-Wärmetauscher und drehzahlgeregelter Ladepumpe
+  ausgestattet ist); kein Tausch bei laufenden Erzeugern.
+
+Das deckt sich mit den Feldern, die wir in `S_H726100.json` als vermutete, aber noch nicht
+hardwareseitig bestätigte Bivalenz-Kandidaten identifiziert haben (Block 0A) - diese
+Funktionsbeschreibung gibt uns jetzt die erwartete Menüstruktur (3 Betriebsarten, 3
+Zuschaltkriterien, Bivalenzpunkt/-zeit, Betriebsstundenausgleich) zum Abgleich, sobald Klaus die
+Vorher-/Nachher-Scans vom Bedienteil durchgeführt hat.
+
+## Sonderfunktionen
+
+- **Bad-Sommerbetrieb**: Außentemperatur wird fix mit 7°C angenommen (Heizung bleibt in Betrieb);
+  Raumeinfluss wirkungslos während dieser Zeit; muss manuell wieder ausgeschaltet werden.
+- **Notbetrieb**: Heizkreispumpen, Plattentauscherpumpe, Speicherladepumpe und Wärmepumpe laufen,
+  Mischer werden nicht angesteuert (müssen von Hand eingestellt werden); Druck-/Thermoschalter
+  bleiben aktiv.
+- **Estrich-Aufheizprogramm**: 3 Tage bei 25°C, dann täglich +5K bis zur eingestellten maximalen
+  Vorlauftemperatur, 4 Tage bei Maximaltemperatur, dann täglich -5K zurück bis 25°C.
+- **Präsenz-Funktion**: einmalige Änderung der Heizkreis-Betriebsart bis zum nächsten
+  programmierten Wechsel, ohne das Heizprogramm selbst zu ändern.
+- **Kontakt für externe Ansteuerung**: offener Telefonkontakt = normaler Programmbetrieb,
+  geschlossen = je nach gewählter Funktion entweder Dauer-Nennbetrieb/Daueraktivierung
+  (Betriebsartumschaltung) oder Wärmepumpen-Fernschaltung (WP immer an wenn freigegeben) -
+  entspricht genau unserer bereits dokumentierten Enum für `telkontakt`
+  (siehe [`lib/datablocks/README.md`](../lib/datablocks/README.md)): 0 = Betriebsartumschaltung,
+  1 = direkte WP-Steuerung. Der dritte Enum-Wert (2 = Rundsteuerempfänger) entspricht der
+  separat beschriebenen **Rundsteuersignal**-Funktion: bei geschlossenem Kontakt wird die
+  Wärmepumpe gesperrt (Heizungspumpen laufen weiter), bei offenem normal angesteuert.
+- **SMS-Fehlermeldungen**: optional per GSM-Modem im Störfall, separate Unterlagen.
