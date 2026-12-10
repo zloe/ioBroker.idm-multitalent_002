@@ -210,3 +210,31 @@ Werten verglichen:
     die Blocknummer), hat das keinerlei Schreibrisiko; es könnte aber bedeuten, dass dieses eine
     Feld bei `idm750100`/`EVR752101` falsch decodiert wird (unbestätigt, da für beide Firmwares
     bisher keine Live-Hardware zur Verfügung steht - siehe README-Tabelle).
+- **Raumeinfluss / Anteil Raumeinfluss** (Dezember 2026, neue Fotos + ioBroker-Objektbaum von
+  Klaus): beide Felder sind laut Klaus "am Bedienteil einstellbar" und damit am echten Gerät
+  wirklich schreibbar - bestätigt durch exakten Live-Abgleich an Heizkreis A: Panel zeigt
+  "Raumeinfluss: aus" / "Anteil: 45%", der ioBroker-Objektbaum zur selben Zeit
+  `Heizkreis-A.Raumeinfluss = 0` / `Heizkreis-A.AnteilRaumeinfluss = 45`. Beide Felder sind jetzt
+  `writable: true` (Raumeinfluss: `min`/`max` 0/1 als einfacher Schalter; AnteilRaumeinfluss:
+  `min`/`max` 10/150, passend zur oben dokumentierten 10%-150%-Tabelle) für alle vier Heizkreise
+  auf jeder Firmware, die sie kennt. Das Schreib-Lern-Preset `heizkreis-bcd-kuehlung` nimmt die
+  neuen Heizkreis-B/C/D-Felder automatisch mit auf (23 → 29 Felder), ganz ohne Code-Änderung am
+  Preset selbst - es baut sich ja aus dem, was die verbundene Firmware gerade als schreibbar
+  deklariert.
+- **Raumeinfluss von / Raumeinfluss auf** (dieselben Fotos): diese beiden Felder sind entgegen
+  unserer bisherigen Annahme **keine Temperatur-Schwellwerte**, sondern ein
+  Quelle-/Ziel-Auswahlfeld: "Raumeinfluss von" wählt, woher die Raumtemperatur für diesen Kreis
+  kommt ("kein Raumfühler" / "vom Raumgerät" / "vom Bediengerät"), "Raumeinfluss auf" wählt,
+  auf welche(n) Heizkreis(e) dieser Fühler wirken soll ("kein Einfluss" / "Heizkreis A" /
+  "Heizkreis B" / "Heizkreis A und B" / ...). Bei Heizkreis A passt das noch zusammen
+  (`RaumeinflussVon = 1`, Panel zeigt "vom Raumgerät"), aber bei Heizkreis C/D sieht es nach einer
+  Vertauschung aus: das Panel zeigt für C "vom Bediengerät" und für D "kein Raumfühler", während
+  der ioBroker-Objektbaum zur selben Zeit `Heizkreis-C.RaumeinflussVon = 0` und
+  `Heizkreis-D.RaumeinflussVon = 2` zeigt - also genau andersherum, als man bei einer
+  durchgehenden Enum-Kodierung erwarten würde. Dasselbe Muster bei "Raumeinfluss auf": das Panel
+  zeigt für D ausdrücklich "Heizkreis D", der Adapter liest `Heizkreis-D.RaumeinflussAuf = 0`. Das
+  könnte (a) schlicht eine falsche Rate unsererseits bei der Enum-Zuordnung sein, (b) eine
+  zeitliche Verschiebung zwischen Foto und Objektbaum-Snapshot, oder (c) tatsächlich vertauschte
+  Funktions-Ids für Heizkreis C und D sein (96/97 bzw. 76/77 - genau die Art Copy-Paste-Fehler,
+  die am Anfang dieser ganzen Untersuchung vermutet wurde). Bisher **nicht** als `writable`
+  freigegeben, bis das mit Klaus geklärt ist.

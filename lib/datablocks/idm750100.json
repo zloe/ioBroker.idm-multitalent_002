@@ -230,8 +230,10 @@
                     "description": "Raumeinfluss",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 21
+                    "writable": true,
+                    "function": 21,
+                    "min": 0,
+                    "max": 1
                 },
                 {
                     "statename": "Warmwasser.Betriebsart",
@@ -259,8 +261,10 @@
                     "description": "Anteil Raumeinfluss",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": 29
+                    "writable": true,
+                    "function": 29,
+                    "min": 10,
+                    "max": 150
                 },
                 {
                     "statename": "Heizkreis-A.RaumeinflussVon",
@@ -413,8 +417,10 @@
                     "description": "Raumeinfluss",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 78
+                    "writable": true,
+                    "function": 78,
+                    "min": 0,
+                    "max": 1
                 },
                 {
                     "statename": "Heizkreis-D.Raumeinfluss",
@@ -422,8 +428,10 @@
                     "description": "Raumeinfluss",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 79
+                    "writable": true,
+                    "function": 79,
+                    "min": 0,
+                    "max": 1
                 },
                 {
                     "statename": "Heizkreis-C.Absenkfaktor",
@@ -557,8 +565,10 @@
                     "description": "Anteil Raumeinfluss",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": 94
+                    "writable": true,
+                    "function": 94,
+                    "min": 10,
+                    "max": 150
                 },
                 {
                     "statename": "Heizkreis-D.AnteilRaumeinfluss",
@@ -566,8 +576,10 @@
                     "description": "Anteil Raumeinfluss",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": 95
+                    "writable": true,
+                    "function": 95,
+                    "min": 10,
+                    "max": 150
                 },
                 {
                     "statename": "Heizkreis-C.RaumeinflussVon",
@@ -708,8 +720,10 @@
                     "description": "Raumeinfluss HK B",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 22
+                    "writable": true,
+                    "function": 22,
+                    "min": 0,
+                    "max": 1
                 },
                 {
                     "statename": "Heizkreis-B.Minimaltemperatur",
@@ -726,8 +740,10 @@
                     "description": "Anteil Raumeinfluss B",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": 30
+                    "writable": true,
+                    "function": 30,
+                    "min": 10,
+                    "max": 150
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussVon",
