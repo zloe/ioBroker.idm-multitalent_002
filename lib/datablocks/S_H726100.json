@@ -306,9 +306,9 @@
                     "function": 42
                 },
                 {
-                    "statename": "",
-                    "field": "padding2",
-                    "description": "padding2",
+                    "statename": "Waermepumpe.MaximaleSpreizung",
+                    "field": "maxSpreiz",
+                    "description": "max Spreizung",
                     "length": 2,
                     "factor": 1,
                     "writable": false,

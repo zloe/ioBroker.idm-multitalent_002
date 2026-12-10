@@ -161,3 +161,18 @@ Werten verglichen:
   dafür "Bivalenzpunkt: 30 °C (Min)", also tatsächlich eine Zeit in Minuten, nicht Grad, genau wie
   oben beschrieben (das Feld zeigt je nach gewähltem Kriterium wahlweise eine Temperatur oder eine
   Zeit an).
+- **max. Spreizung VL/RL** (Panel: 10 K): ein voller Block-Scan (03-0E) zeigte vier unbenannte
+  Bytes, die zufällig alle genau 10 lasen (Block 04 Offset 23 sowie drei Positionen direkt vor den
+  PID-Feldern in Block 08). Klaus hat testweise "max. Spreizung VL/RL" am Bedienteil auf 15
+  gestellt und neu gescannt: nur die Stelle in Block 04 ist auf 15 mitgegangen, die drei
+  Kandidaten in Block 08 blieben unverändert bei 10. Das bestätigt eindeutig Block 04 (das Feld,
+  das bisher `padding2` hieß, direkt nach `Heizkreis-A.MischerVorhanden`) als
+  `Waermepumpe.MaximaleSpreizung`. Zusätzliche, unabhängige Bestätigung: `idm701100.json` führt an
+  exakt derselben Position (direkt nach `MischerVorhanden`) bereits seit dem 2.3.6-Fix genau diesen
+  Namen, nur mit `function: -1`, weil die offizielle Funktions-Id 41 in dieser Datei schon durch
+  `Waermepumpe.Ueberhoehung` belegt ist. Da `function` beim Schreiben die tatsächliche
+  Register-Adresse auf dem Draht ist (`create_set_value_message()`), haben wir das Feld auch in
+  `S_H726100.json` nur umbenannt (`function: -1`, `writable: false` bleibt) - ohne eine echte,
+  bestätigte Funktions-Id für diese Firmware-Generation wäre ein Schreibversuch ein Schuss ins
+  Blaue, der im schlimmsten Fall ein ganz anderes Register träfe. Die drei Kandidaten in Block 08
+  bleiben weiterhin unidentifiziert.
