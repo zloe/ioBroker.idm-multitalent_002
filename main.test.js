@@ -696,6 +696,100 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     /write-learn: "Does\.NotExist" \(function 12345\) -> ERROR: a write did not finish sending within 20000ms.*check this field at the physical panel/
                 )).to.be.true;
             });
+
+            describe('onNeedsConfirmation - pausing the run for the admin UI (see continueWriteLearnTest below)', () => {
+                it('sets writeLearnPaused, logs a WARN, and reports it via getWriteLearnProgress while waiting', () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                    const itemReport = { item, outcome: 'error', error: 'a write did not finish sending within 20000ms' };
+                    opts.onNeedsConfirmation({ index: 2, total: 5, item, itemReport }); // never awaited here - that's the whole point, it stays pending
+
+                    expect(wlAdapter.log.warn.calledWithMatch(/write-learn: paused after "Heizkreis-C\.Betriebsart" \(function 34\).*before testing the next field \(4\/5\)/)).to.be.true;
+
+                    wlAdapter.sendTo.resetHistory();
+                    wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                    expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress', sinon.match({
+                        running: true,
+                        paused: { index: 2, total: 5, item, itemReport },
+                    }), 'cb2')).to.be.true;
+                });
+
+                it('resolves with "continue" (not aborted) once continueWriteLearnTest reports { action: "continue" }, and clears writeLearnPaused', async () => {
+                    let resolveRun;
+                    runWriteLearnTestStub.returns(new Promise((resolve) => { resolveRun = resolve; }));
+                    buildPresetStub.returns([
+                        { label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 },
+                        { label: 'B', function: 2, length: 1, factor: 1, testDelta: 1 },
+                    ]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'A', function: 1 };
+                    const itemReport = { item, outcome: 'error', error: 'boom' };
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 2, item, itemReport });
+                    let decision;
+                    confirmationPromise.then((d) => { decision = d; });
+
+                    expect(wlAdapter.writeLearnPaused, 'set while awaiting confirmation').to.not.be.null;
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'continue' } });
+                    await flush();
+
+                    expect(decision, 'the Promise onNeedsConfirmation returned resolves with the choice').to.equal('continue');
+                    expect(wlAdapter.writeLearnPaused, 'cleared again once resolved').to.be.null;
+                    expect(wlAdapter.sendTo.calledWith('admin.0', 'continueWriteLearnTest', { ok: true }, 'cb2')).to.be.true;
+
+                    // the run itself resolves normally afterwards - not marked aborted
+                    resolveRun([itemReport, { item: { label: 'B' }, outcome: 'ok', tests: [] }]);
+                    await flush();
+                    expect(wlAdapter.writeLearnResult.aborted).to.be.false;
+                });
+
+                it('resolves with "abort" for { action: "abort" }, and the final result is reported with aborted: true', async () => {
+                    let resolveRun;
+                    runWriteLearnTestStub.returns(new Promise((resolve) => { resolveRun = resolve; }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'A', function: 1 };
+                    const itemReport = { item, outcome: 'error', error: 'boom' };
+                    opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'abort' } });
+                    await flush();
+
+                    expect(wlAdapter.log.warn.calledWithMatch(/write-learn: run aborted by confirmation from the admin UI/)).to.be.true;
+
+                    // the stub's own Promise resolving afterwards (as runWriteLearnTest() itself
+                    // would, having stopped early) is what then reports the final, partial result.
+                    resolveRun([itemReport]);
+                    await flush();
+                    expect(wlAdapter.writeLearnResult.aborted).to.be.true;
+                });
+
+                it('treats anything other than "abort" as "continue" (same as leaving action out)', async () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'A', function: 1 };
+                    const itemReport = { item, outcome: 'error', error: 'boom' };
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport });
+                    let decision;
+                    confirmationPromise.then((d) => { decision = d; });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: {} });
+                    await flush();
+
+                    expect(decision).to.equal('continue');
+                });
+            });
         });
 
         describe('getWriteLearnProgress', () => {
@@ -717,7 +811,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: true, index: 1, total: 2, label: 'B', completed: [] }, 'cb2')).to.be.true;
+                    { running: true, index: 1, total: 2, label: 'B', completed: [], paused: null }, 'cb2')).to.be.true;
             });
 
             it('reports completed so far (each with its full itemReport) alongside the item currently in progress', () => {
@@ -736,7 +830,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: true, index: 1, total: 2, label: 'B', completed: [itemAReport] }, 'cb2')).to.be.true;
+                    { running: true, index: 1, total: 2, label: 'B', completed: [itemAReport], paused: null }, 'cb2')).to.be.true;
             });
 
             it('reports the report and connected firmware version once the run finished successfully', async () => {
@@ -748,7 +842,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 await flush();
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: false, done: true, report, version: 'idm701100' }, 'cb2')).to.be.true;
+                    { running: false, done: true, report, version: 'idm701100', aborted: false }, 'cb2')).to.be.true;
             });
 
             it('reports an error (not a thrown/unhandled rejection) if the run itself rejected', async () => {
@@ -760,6 +854,13 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
                     sinon.match({ running: false, done: true, error: sinon.match(/did not finish sending/) }), 'cb2')).to.be.true;
+            });
+        });
+
+        describe('continueWriteLearnTest', () => {
+            it('replies with an error if no write-learn test is currently waiting for confirmation', () => {
+                wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { action: 'continue' } });
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'continueWriteLearnTest', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
             });
         });
     });

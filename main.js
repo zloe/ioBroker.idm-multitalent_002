@@ -80,7 +80,7 @@ class IdmMultitalent002 extends utils.Adapter {
         // Same role as blockScanResult, but for the write-learn run: set once runWriteLearnTest()
         // resolves/rejects, read (and left alone) by handleGetWriteLearnProgressMessage(), cleared
         // again by the next handleStartWriteLearnTestMessage().
-        /** @type {{ done: true, report: Array<object>, version: string | undefined } | { done: true, error: string } | null} */
+        /** @type {{ done: true, report: Array<object>, version: string | undefined, aborted: boolean } | { done: true, error: string } | null} */
         this.writeLearnResult = null;
         // Filled in order via runWriteLearnTest()'s onItemComplete callback while writeLearnRunning
         // - every item finished so far, each with its own full itemReport (same shape as each entry
@@ -90,6 +90,22 @@ class IdmMultitalent002 extends utils.Adapter {
         // reset to [] again by the next handleStartWriteLearnTestMessage().
         /** @type {Array<{ item: object, outcome: 'ok' | 'error', error?: string, tests: Array<object> }>} */
         this.writeLearnCompleted = [];
+        // Set (via runWriteLearnTest()'s onNeedsConfirmation callback - see
+        // handleStartWriteLearnTestMessage()) whenever a just-finished item needs a human to look
+        // at it before any further field is tested - an error, or a test outcome other than
+        // 'confirmed'/'no-effect'. While this is non-null, the run itself is paused (the awaited
+        // callback simply hasn't resolved yet) - handleGetWriteLearnProgressMessage() reports it so
+        // the admin page can show it immediately, right in the middle of a still-"running" poll,
+        // rather than only finding out once the whole run eventually finishes. Cleared again by
+        // handleContinueWriteLearnTestMessage() (or the next handleStartWriteLearnTestMessage()).
+        /** @type {{ index: number, total: number, item: object, itemReport: object } | null} */
+        this.writeLearnPaused = null;
+        // The resolve function of the Promise runWriteLearnTest() is currently awaiting while
+        // this.writeLearnPaused is set - called (with 'continue' or 'abort') by
+        // handleContinueWriteLearnTestMessage() once the admin page reports what the person chose.
+        // null whenever writeLearnPaused is null.
+        /** @type {((decision: 'continue' | 'abort') => void) | null} */
+        this.writeLearnConfirmResolve = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -501,6 +517,10 @@ class IdmMultitalent002 extends utils.Adapter {
             this.handleGetWriteLearnProgressMessage(obj);
             return;
         }
+        if (obj.command === 'continueWriteLearnTest') {
+            this.handleContinueWriteLearnTestMessage(obj);
+            return;
+        }
         if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
     }
 
@@ -632,6 +652,7 @@ class IdmMultitalent002 extends utils.Adapter {
         this.writeLearnCompleted = [];
         this.writeLearnRunning = true;
         session.writeLearnActive = true;
+        let userAbortedRun = false;
         runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
             onProgress: (p) => {
                 this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label };
@@ -662,16 +683,53 @@ class IdmMultitalent002 extends utils.Adapter {
                     if (needsAttention) this.log.warn(line); else this.log.info(line);
                 });
             },
+            // Pauses the run right here - awaited by runWriteLearnTest() itself - whenever the
+            // item that was just reported above needs a human to actually look at it first (an
+            // error, or any test outcome other than 'confirmed'/'no-effect'): "offensichtlich gab
+            // es ein paar mismatches, ... wichtig ist, der test muss sofort übersichtlich anzeigen
+            // wenn was nicht ging ... und darf dann nur mit bestätigung weitermachen" - ploughing
+            // on through the rest of a preset once one field has already shown a problem only
+            // makes the eventual manual cleanup harder to reason about, and previously meant 32
+            // identical failures instead of one clear stop. this.writeLearnPaused is what
+            // handleGetWriteLearnProgressMessage() reports so the admin page notices this
+            // immediately (mid-poll, well before the run would otherwise "finish"); the Promise
+            // here resolves once handleContinueWriteLearnTestMessage() reports back what the
+            // person chose.
+            onNeedsConfirmation: (p) => {
+                this.log.warn('write-learn: paused after "' + p.item.label + '" (function ' + p.item.function +
+                    ') - waiting for confirmation in the admin UI before testing the next field (' +
+                    (p.index + 2) + '/' + p.total + ')');
+                return new Promise((resolve) => {
+                    this.writeLearnPaused = { index: p.index, total: p.total, item: p.item, itemReport: p.itemReport };
+                    this.writeLearnConfirmResolve = (decision) => {
+                        this.writeLearnPaused = null;
+                        this.writeLearnConfirmResolve = null;
+                        if (decision === 'abort') {
+                            userAbortedRun = true;
+                            this.log.warn('write-learn: run aborted by confirmation from the admin UI - ' +
+                                (p.total - p.index - 1) + ' field(s) were never tested');
+                        } else {
+                            this.log.info('write-learn: continuing by confirmation from the admin UI');
+                        }
+                        resolve(decision);
+                    };
+                });
+            },
         }).then(report => {
-            this.writeLearnResult = { done: true, report, version: this.idmControlVersion };
+            this.writeLearnResult = { done: true, report, version: this.idmControlVersion, aborted: userAbortedRun };
         }).catch(e => {
             this.writeLearnResult = { done: true, error: String((e && e.message) || e) };
         }).finally(() => {
-            // Always clear both flags, even on error - otherwise a crashed run would permanently
-            // wedge the adapter into refusing every future write (session.writeLearnActive) and
-            // into refusing to ever start another run (this.writeLearnRunning).
+            // Always clear every one of these, even on error - otherwise a crashed run would
+            // permanently wedge the adapter into refusing every future write
+            // (session.writeLearnActive), into refusing to ever start another run
+            // (this.writeLearnRunning), or into a pause nothing can ever resolve
+            // (this.writeLearnPaused/writeLearnConfirmResolve, e.g. if the run throws from
+            // somewhere other than this callback while a confirmation was never asked for).
             this.writeLearnRunning = false;
             session.writeLearnActive = false;
+            this.writeLearnPaused = null;
+            this.writeLearnConfirmResolve = null;
         });
 
         // `items` (just label/function, not the whole WriteLearnItem - the admin page has no use
@@ -700,7 +758,8 @@ class IdmMultitalent002 extends utils.Adapter {
         if (!obj.callback) return;
         if (this.writeLearnRunning) {
             this.sendTo(obj.from, obj.command,
-                Object.assign({ running: true, completed: this.writeLearnCompleted }, this.writeLearnProgress), obj.callback);
+                Object.assign({ running: true, completed: this.writeLearnCompleted, paused: this.writeLearnPaused },
+                    this.writeLearnProgress), obj.callback);
             return;
         }
         if (this.writeLearnResult) {
@@ -708,6 +767,25 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         this.sendTo(obj.from, obj.command, { error: 'no write-learn test has been started' }, obj.callback);
+    }
+
+    /**
+     * Resolves the pause a run is currently sitting in (see handleStartWriteLearnTestMessage()'s
+     * onNeedsConfirmation callback / this.writeLearnPaused) once the admin page reports what the
+     * person chose for the field that needed attention: `{ action: 'continue' }` to test the next
+     * field, or `{ action: 'abort' }` to stop the run here and leave every remaining field
+     * untested. Anything else in `action` is treated as 'continue', same as leaving it out.
+     * @param {ioBroker.Message} obj
+     */
+    handleContinueWriteLearnTestMessage(obj) {
+        if (!this.writeLearnConfirmResolve) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'no write-learn test is currently waiting for confirmation' }, obj.callback);
+            return;
+        }
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const decision = message.action === 'abort' ? 'abort' : 'continue';
+        this.writeLearnConfirmResolve(decision);
+        if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
     }
 
 }

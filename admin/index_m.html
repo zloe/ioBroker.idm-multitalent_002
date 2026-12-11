@@ -255,6 +255,46 @@
             $table.show();
         }
 
+        // Shows (or hides) the big, hard-to-miss banner that appears the moment a field's result
+        // needs a human to look at it - see main.js's handleStartWriteLearnTestMessage()'s
+        // onNeedsConfirmation callback. The run is genuinely paused server-side at this point
+        // (nothing further is tested until continueWriteLearnTestChoice() below reports back what
+        // was chosen) - this is deliberately NOT just another row in the live table: "der test
+        // muss sofort übersichtlich anzeigen wenn was nicht ging und was genau und darf dann nur
+        // mit bestätigung weitermachen" (Klaus, after a run that silently ran through 32 identical
+        // failures instead of stopping at the first one).
+        function renderWriteLearnPausedBanner(paused) {
+            var $banner = $('#writeLearnPausedBanner');
+            if (!paused) { $banner.hide(); return; }
+            var reason;
+            if (paused.itemReport.outcome === 'error') {
+                reason = paused.itemReport.error;
+            } else {
+                var badTest = paused.itemReport.tests.filter(function (t) {
+                    return t.outcome !== 'confirmed' && t.outcome !== 'no-effect';
+                }).pop();
+                reason = badTest ? (_('Outcome') + ': ' + badTest.outcome +
+                    (badTest.changes && badTest.changes.length ? ' - ' + changesToHtml(badTest.changes).replace(/<br>/g, '; ') : '')) : '';
+            }
+            $banner.find('.writeLearnPausedField').text('"' + paused.item.label + '" (function ' + paused.item.function + ')');
+            $banner.find('.writeLearnPausedReason').text(reason);
+            $banner.find('.writeLearnPausedCount').text(_('Field ') + (paused.index + 1) + '/' + paused.total + ' - ' +
+                (paused.total - paused.index - 1) + ' ' + _('field(s) not tested yet'));
+            $banner.show();
+        }
+
+        // Reports the person's choice back to the adapter (see main.js's
+        // handleContinueWriteLearnTestMessage()) - the run itself is sitting awaited on exactly
+        // this, server-side, so nothing further happens until this resolves. The very next poll in
+        // startWriteLearnTest()'s loop picks up either the next field starting ('continue') or the
+        // run's own final result ('abort').
+        async function continueWriteLearnTestChoice(action) {
+            $('#writeLearnPausedBanner').hide();
+            $('#writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', true);
+            await sendToAdapterPromise('continueWriteLearnTest', { action: action });
+            $('#writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', false);
+        }
+
         // Fills the preset dropdown from the adapter (see main.js's handleListWriteLearnPresets-
         // Message()) - called once from load() below, same lifecycle as the rest of the page.
         function populateWriteLearnPresets() {
@@ -302,13 +342,24 @@
                     return;
                 }
                 if (progress.running) {
-                    $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
                     renderWriteLearnLiveTable(start.items, progress.completed || [], progress.index, true);
+                    if (progress.paused) {
+                        // Paused right here, mid-run, waiting on the admin page - see
+                        // renderWriteLearnPausedBanner()'s own comment. Deliberately replaces the
+                        // normal "Testing X (i/total)..." status text so the banner is the one
+                        // thing drawing the eye, not competing with it.
+                        $status.text('');
+                        renderWriteLearnPausedBanner(progress.paused);
+                    } else {
+                        renderWriteLearnPausedBanner(null);
+                        $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
+                    }
                     continue;
                 }
                 break; // finished (progress.done)
             }
 
+            renderWriteLearnPausedBanner(null);
             $button.prop('disabled', false);
             if (progress.error) {
                 $status.text(_('Write-learn test failed: ') + progress.error);
@@ -320,7 +371,9 @@
             var needAttention = report.filter(function (r) {
                 return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
             }).length;
-            $status.text(_('Write-learn test complete: ') + report.length + ' ' + _('fields tested, ') +
+            $status.text((progress.aborted
+                ? _('Write-learn test aborted after confirmation: ')
+                : _('Write-learn test complete: ')) + report.length + ' ' + _('fields tested, ') +
                 needAttention + ' ' + _('need attention. Downloading report...'));
             var presetLabel = $('#writeLearnPreset option:selected').text();
             var html = buildWriteLearnReportHtml(version, presetLabel, report);
@@ -492,6 +545,16 @@
                 </div>
                 <div class="col s12">
                     <span id="writeLearnStatus"></span>
+                </div>
+                <div id="writeLearnPausedBanner" class="col s12" style="display:none">
+                    <p class="translate"><b>Write-learn paused - this field needs attention:</b></p>
+                    <p><b class="writeLearnPausedField"></b></p>
+                    <p class="writeLearnPausedReason"></p>
+                    <p class="writeLearnPausedCount"></p>
+                    <button id="writeLearnPausedContinue" class="btn waves-effect waves-light translate" type="button"
+                        onclick="continueWriteLearnTestChoice('continue')">Test the next field anyway</button>
+                    <button id="writeLearnPausedAbort" class="btn waves-effect waves-light red translate" type="button"
+                        onclick="continueWriteLearnTestChoice('abort')">Stop here</button>
                 </div>
                 <div class="col s12">
                     <table id="writeLearnLiveTable" style="display:none">

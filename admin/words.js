@@ -486,5 +486,77 @@ systemDictionary = {
         'es': 'probando ahora...',
         'pl': 'testowane teraz...',
         'zh-cn': '正在测试中...'
+    },
+    'Write-learn paused - this field needs attention:': {
+        'en': 'Write-learn paused - this field needs attention:',
+        'de': 'Schreib-Lern-Test pausiert - dieses Feld braucht deine Aufmerksamkeit:',
+        'ru': 'Тест записи приостановлен - это поле требует внимания:',
+        'pt': 'Teste de escrita pausado - este campo precisa de atenção:',
+        'nl': 'Schrijftest gepauzeerd - dit veld heeft aandacht nodig:',
+        'fr': 'Test d\'écriture en pause - ce champ nécessite votre attention :',
+        'it': 'Test di scrittura in pausa - questo campo richiede attenzione:',
+        'es': 'Prueba de escritura en pausa - este campo necesita atención:',
+        'pl': 'Test zapisu wstrzymany - to pole wymaga uwagi:',
+        'zh-cn': '写入学习已暂停 - 此字段需要注意：'
+    },
+    'Test the next field anyway': {
+        'en': 'Test the next field anyway',
+        'de': 'Trotzdem mit dem nächsten Feld weitermachen',
+        'ru': 'Всё равно протестировать следующее поле',
+        'pt': 'Testar o próximo campo mesmo assim',
+        'nl': 'Toch doorgaan met het volgende veld',
+        'fr': 'Tester quand même le champ suivant',
+        'it': 'Testa comunque il campo successivo',
+        'es': 'Probar el siguiente campo de todos modos',
+        'pl': 'Mimo to przetestuj następne pole',
+        'zh-cn': '仍然测试下一个字段'
+    },
+    'Stop here': {
+        'en': 'Stop here',
+        'de': 'Hier abbrechen',
+        'ru': 'Остановить здесь',
+        'pt': 'Parar aqui',
+        'nl': 'Hier stoppen',
+        'fr': 'Arrêter ici',
+        'it': 'Interrompi qui',
+        'es': 'Detener aquí',
+        'pl': 'Zatrzymaj tutaj',
+        'zh-cn': '在此停止'
+    },
+    'Field ': {
+        'en': 'Field ',
+        'de': 'Feld ',
+        'ru': 'Поле ',
+        'pt': 'Campo ',
+        'nl': 'Veld ',
+        'fr': 'Champ ',
+        'it': 'Campo ',
+        'es': 'Campo ',
+        'pl': 'Pole ',
+        'zh-cn': '字段 '
+    },
+    'field(s) not tested yet': {
+        'en': 'field(s) not tested yet',
+        'de': 'Feld(er) noch nicht getestet',
+        'ru': 'поле(я) ещё не протестировано(ы)',
+        'pt': 'campo(s) ainda não testado(s)',
+        'nl': 'veld(en) nog niet getest',
+        'fr': 'champ(s) pas encore testé(s)',
+        'it': 'campo/i non ancora testato/i',
+        'es': 'campo(s) aún no probado(s)',
+        'pl': 'pole/pola jeszcze nieprzetestowane',
+        'zh-cn': '尚未测试的字段'
+    },
+    'Write-learn test aborted after confirmation: ': {
+        'en': 'Write-learn test aborted after confirmation: ',
+        'de': 'Schreib-Lern-Test nach Bestätigung abgebrochen: ',
+        'ru': 'Тест записи прерван после подтверждения: ',
+        'pt': 'Teste de escrita interrompido após confirmação: ',
+        'nl': 'Schrijftest afgebroken na bevestiging: ',
+        'fr': 'Test d\'écriture interrompu après confirmation : ',
+        'it': 'Test di scrittura interrotto dopo conferma: ',
+        'es': 'Prueba de escritura interrumpida tras confirmación: ',
+        'pl': 'Test zapisu przerwany po potwierdzeniu: ',
+        'zh-cn': '确认后已中止写入测试：'
     }
 };
