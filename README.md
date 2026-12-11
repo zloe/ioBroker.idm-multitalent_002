@@ -151,6 +151,17 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.2 (2026-12-11)
+* (zloe) write-learn mode's admin UI now shows a live, field-by-field table while a run is in
+  progress (see [Validating data block definitions (write-learn mode)](#validating-data-block-definitions-write-learn-mode)
+  above) instead of only a single "Testing field X (i/N)..." status line: every field already
+  tested shows its real outcome as soon as it finishes - with the same decoded before/after values
+  the final downloaded report shows, not just the raw byte - the one currently running is marked as
+  such, and the rest are shown as still pending. Requested by Klaus after running the first real
+  write-learn test against his own heat pump and finding the single status line wasn't
+  übersichtlich (clear at a glance) enough to tell what had already been tested and whether it had
+  succeeded. The final HTML report is unchanged and still downloads once the run finishes
+
 ### 2.4.1 (2026-12-11)
 * (zloe) added a second write-learn preset, `raumeinfluss-auf-bcd`, so the write path for `Heizkreis-B/C/D.RaumeinflussAuf` (see the 2.4.0 entry below) can actually be confirmed rather than left on faith: tests their now-corrected function ids (34/76/77), nudging the live value by 1 within the confirmed 0-3 range. Deliberately its own preset rather than folded into `heizkreis-bcd-kuehlung` - that one only ever builds from fields the firmware's own definition already marks writable, and these three are still `writable: false` on purpose, pending exactly this. `Heizkreis-A.RaumeinflussAuf` is deliberately left out - already confirmed correct by reading alone, and A is Klaus' real, physically installed circuit
 
