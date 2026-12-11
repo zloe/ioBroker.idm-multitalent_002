@@ -153,6 +153,13 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.3 (2026-12-11)
+* (zloe) split the admin UI into two tabs, "Settings" (the ordinary connection config) and
+  "Diagnostics" (Scan data blocks + Write-learn mode, including its new live table from 2.4.2
+  above) - requested by Klaus so the diagnostics tools, whose results tables can get sizeable,
+  have the full page to themselves instead of sharing room with the settings fields above them.
+  Settings fields and their values are unaffected; nothing besides where they're shown changed
+
 ### 2.4.2 (2026-12-11)
 * (zloe) write-learn mode's admin UI now shows a live, field-by-field table while a run is in
   progress (see [Validating data block definitions (write-learn mode)](#validating-data-block-definitions-write-learn-mode)
