@@ -112,6 +112,17 @@ if a field turned out to be wired wrong:
 A run pauses normal polling/writing for its whole duration and resumes automatically once it
 finishes, same as a block scan.
 
+**The run stops and asks before continuing past a field that needs attention.** The moment a
+field comes back as anything other than `confirmed`/`no-effect` - a `collision`,
+`restore-mismatch`, or an outright `error` - the admin page shows a clear banner naming exactly
+that field, what happened, and how many fields are still untested, and the run itself pauses
+right there: no further field is touched until you choose, in the admin UI, either "Test the next
+field anyway" or "Stop here". This replaces what earlier versions did (silently moving on to the
+next field no matter what), which on a real connection problem meant testing - and failing in
+exactly the same way - every remaining field in the preset one after another, with no chance to
+stop and check what was actually going on until the whole thing had already ground through all of
+them.
+
 ### If something goes wrong
 
 **Do you have to stay on the admin page while a run is going?** No - the run itself happens
@@ -134,12 +145,24 @@ specifically so these two lines are what you actually see.)
 
 **If a field reports `error`.** Unlike a safely-detected `collision` (always restored and logged in
 full) or a plain `no-effect`, `error` means something - usually a timeout waiting for the heat pump
-to acknowledge a write, or a dropped connection - interrupted the test partway through, and
-depending on exactly when, the TEST value may already have been written with no further automatic
-attempt to restore it. The log line names the field and its function id; check that field's current
-value at the physical control panel against what it should normally be before trusting it again.
-(`restore-mismatch` is the related case where a restore WAS attempted but didn't fully take -
-same manual check applies.)
+to acknowledge a write, or a dropped connection - interrupted the test partway through. The error
+message itself says which of two things happened: either the test write was still only queued and
+has now been discarded (nothing was sent to the heat pump for that field - safe), or sending it had
+already started before the timeout gave up, in which case it may have reached the heat pump with no
+further automatic attempt to restore it. The log line (and the admin UI's pause banner, see above)
+names the field and its function id either way; if it says the write may have been sent, check that
+field's current value at the physical control panel against what it should normally be before
+trusting it again. (`restore-mismatch` is the related case where a restore WAS attempted but didn't
+fully take - same manual check applies.) Before 2.4.5, a write that never finished sending was left
+sitting in the session's internal send queue rather than being discarded either way - harmless on
+its own, but if that then happened to EVERY field in a run (for example because something about the
+run itself, not the connection, was silently preventing any of its test writes from ever being sent
+in the first place - exactly what happened in practice, see the 2.4.5 changelog entry below), every
+one of those never-sent test values stayed queued and could then be drained and actually sent to the
+real hardware later, completely unsupervised and with no restore ever attempted, once normal
+operation resumed at the end of the run. 2.4.5 fixes both the underlying cause and this queueing
+behavior; anyone who ran write-learn mode on an earlier version and saw every field in a run fail
+identically like this should check the fields in that run's preset at the physical panel.
 
 **If the adapter itself restarts while a run is in progress** - you restart it from ioBroker admin,
 the ioBroker host reboots, or it crashes - everything this feature knows about that run (progress,
@@ -196,6 +219,32 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.5 (2026-12-11)
+* (zloe) fixed a real deadlock in write-learn mode: a field's test write was enqueued to be sent,
+  but nothing was actually left to pick it up and send it once the field's own baseline scan
+  finished, because write-learn mode pauses the one thing (`request_data()`) that scan completion
+  otherwise relies on to resume the connection - so the write just sat there, unsent, until
+  write-learn's own 20-second timeout gave up on it. This hit on the very first live run against
+  real hardware: all 32 fields of the `heizkreis-bcd-kuehlung` preset failed with the exact same
+  "did not finish sending" error, and none of the adapter's own "sent: ..." log lines ever
+  appeared, confirming not one of the 32 test values actually went out during the run itself.
+  `IdmSession#enqueueWrite()` now gives a freshly queued write its own chance to be sent the moment
+  nothing else is already doing so, instead of only ever waiting for an ambient cycle tail that
+  write-learn mode can end up silencing for its whole run.
+* (zloe) as a safety net for the OTHER half of that incident - even once a write is never left
+  stuck like this again, a genuine connection problem can still make one not settle in time -
+  a write that times out is now always either confirmed discarded before ever reaching the wire,
+  or clearly flagged as possibly already sent; previously it was left queued either way, to be
+  silently drained and sent to the real hardware later, unsupervised, once normal operation
+  resumed at the end of the run, with no restore ever attempted. See
+  [If a field reports error](#if-something-goes-wrong) above.
+* (zloe) the run now pauses and asks before testing any further field once one comes back needing
+  attention, instead of silently continuing through the rest of the preset - "der test muss sofort
+  übersichtlich anzeigen wenn was nicht ging und was genau und darf dann nur mit bestätigung
+  weitermachen" (Klaus, after the incident above ran through all 32 fields identically instead of
+  stopping at the first one). See [Validating data block definitions](#validating-data-block-definitions-write-learn-mode)
+  above for what the admin page now shows and asks at that point.
+
 ### 2.4.4 (2026-12-11)
 * (zloe) write-learn mode now logs what it's actually doing: one line per field at info level when
   it starts being tested and again once it finishes - confirmed/no-effect stay at info,
