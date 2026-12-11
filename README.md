@@ -84,6 +84,15 @@ panel). A **confirmed**/**no-effect** result needs no attention; anything else s
 manually before relying on that field. All results download as an HTML report, the same way as a
 block scan's.
 
+While a run is in progress, the admin page shows every field of the chosen preset right away, as a
+table: each one already finished shows its real outcome (with the exact before/after values any
+non-`confirmed` result changed, same as the downloaded report - not just the raw byte, since that
+alone isn't enough to manually correct a wrong value back at the physical panel), the one currently
+running is marked as such, and the rest are shown as still pending. This replaces what used to be a
+single "Testing field X (12/32)..." status line with no way to see what had already been tested or
+whether it had succeeded - the final HTML report still downloads once the whole run finishes, for
+keeping or sharing, but it's no longer the only place any of this is visible.
+
 Because this writes real values to real hardware, however briefly, it's gated behind typing the
 exact confirmation text **"iDM"** (checked by the adapter itself, not just the browser) before a run
 starts, and only the fields in the chosen preset are ever touched. Two presets so far, both relying

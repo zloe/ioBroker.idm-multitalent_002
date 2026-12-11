@@ -64,6 +64,14 @@ class IdmMultitalent002 extends utils.Adapter {
         // again by the next handleStartWriteLearnTestMessage().
         /** @type {{ done: true, report: Array<object>, version: string | undefined } | { done: true, error: string } | null} */
         this.writeLearnResult = null;
+        // Filled in order via runWriteLearnTest()'s onItemComplete callback while writeLearnRunning
+        // - every item finished so far, each with its own full itemReport (same shape as each entry
+        // of the eventual report in writeLearnResult). Lets the admin page show a running "already
+        // tested, here's what happened" table instead of only ever knowing about the one field
+        // currently in progress. Read (and left alone) by handleGetWriteLearnProgressMessage();
+        // reset to [] again by the next handleStartWriteLearnTestMessage().
+        /** @type {Array<{ item: object, outcome: 'ok' | 'error', error?: string, tests: Array<object> }>} */
+        this.writeLearnCompleted = [];
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -602,10 +610,13 @@ class IdmMultitalent002 extends utils.Adapter {
 
         this.writeLearnResult = null;
         this.writeLearnProgress = { index: 0, total: items.length, label: items[0].label };
+        // Reset for this run - see the constructor for what this field holds and why.
+        this.writeLearnCompleted = [];
         this.writeLearnRunning = true;
         session.writeLearnActive = true;
         runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
             onProgress: (p) => { this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label }; },
+            onItemComplete: (p) => { this.writeLearnCompleted.push(p.itemReport); },
         }).then(report => {
             this.writeLearnResult = { done: true, report, version: this.idmControlVersion };
         }).catch(e => {
@@ -618,21 +629,33 @@ class IdmMultitalent002 extends utils.Adapter {
             session.writeLearnActive = false;
         });
 
-        if (obj.callback) this.sendTo(obj.from, obj.command, { started: true, total: items.length }, obj.callback);
+        // `items` (just label/function, not the whole WriteLearnItem - the admin page has no use
+        // for testValues/testDelta/min/max) lets the admin page draw the full field list as
+        // "pending" right away, before a single one has even started.
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, {
+                started: true,
+                total: items.length,
+                items: items.map((i) => ({ label: i.label, function: i.function })),
+            }, obj.callback);
+        }
     }
 
     /**
      * Replies with how a run started via handleStartWriteLearnTestMessage() is doing - same
      * shape convention as handleGetBlockScanProgressMessage(): `{ running: true, index, total,
-     * label }` while this.writeLearnRunning is still true; once it's finished, whatever was
-     * stashed in this.writeLearnResult (`{ running: false, done: true, report, version }` or
-     * `{ running: false, done: true, error }`). `{ error }` alone if no run has ever been started.
+     * label, completed }` while this.writeLearnRunning is still true (`completed`: every item
+     * finished so far, in order, each with its own full itemReport - see onItemComplete above);
+     * once it's finished, whatever was stashed in this.writeLearnResult (`{ running: false, done:
+     * true, report, version }` or `{ running: false, done: true, error }`). `{ error }` alone if
+     * no run has ever been started.
      * @param {ioBroker.Message} obj
      */
     handleGetWriteLearnProgressMessage(obj) {
         if (!obj.callback) return;
         if (this.writeLearnRunning) {
-            this.sendTo(obj.from, obj.command, Object.assign({ running: true }, this.writeLearnProgress), obj.callback);
+            this.sendTo(obj.from, obj.command,
+                Object.assign({ running: true, completed: this.writeLearnCompleted }, this.writeLearnProgress), obj.callback);
             return;
         }
         if (this.writeLearnResult) {

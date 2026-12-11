@@ -154,33 +154,42 @@
             }).join('<br>\n');
         }
 
+        // Builds the <tr> row(s) for one item's itemReport - shared between the final downloadable
+        // report (buildWriteLearnReportHtml) and the live, on-screen table (renderWriteLearnLive-
+        // Table) below, so both ever show exactly one rendering of the same decoded before/after
+        // values rather than two that could silently drift apart.
+        function itemReportRows(item, itemReport) {
+            var rows = [];
+            if (itemReport.outcome === 'error') {
+                rows.push('<tr class="outcome-error">' +
+                    '<td>' + escapeHtml(item.label) + '</td>' +
+                    '<td>' + escapeHtml(item.function) + '</td>' +
+                    '<td>-</td><td>error</td>' +
+                    '<td colspan="2">' + escapeHtml(itemReport.error || '') + '</td>' +
+                    '</tr>');
+                return rows;
+            }
+            itemReport.tests.forEach(function (t) {
+                rows.push('<tr class="outcome-' + escapeHtml(t.outcome) + '">' +
+                    '<td>' + escapeHtml(item.label) + '</td>' +
+                    '<td>' + escapeHtml(item.function) + '</td>' +
+                    '<td>' + escapeHtml(t.testValue) + '</td>' +
+                    '<td>' + escapeHtml(t.outcome) + '</td>' +
+                    '<td>' + changesToHtml(t.changes) + '</td>' +
+                    '<td>' + (t.restored ? 'yes' : 'NO') + '</td>' +
+                    '</tr>');
+                if (t.restoreChanges && t.restoreChanges.length) {
+                    rows.push('<tr class="outcome-restore-mismatch"><td colspan="6"><i>still different from baseline after the restore attempt:</i><br>\n' +
+                        changesToHtml(t.restoreChanges) + '</td></tr>');
+                }
+            });
+            return rows;
+        }
+
         function buildWriteLearnReportHtml(version, presetLabel, report) {
             var rows = [];
             report.forEach(function (itemReport) {
-                var item = itemReport.item;
-                if (itemReport.outcome === 'error') {
-                    rows.push('<tr class="outcome-error">' +
-                        '<td>' + escapeHtml(item.label) + '</td>' +
-                        '<td>' + escapeHtml(item.function) + '</td>' +
-                        '<td>-</td><td>error</td>' +
-                        '<td colspan="2">' + escapeHtml(itemReport.error || '') + '</td>' +
-                        '</tr>');
-                    return;
-                }
-                itemReport.tests.forEach(function (t) {
-                    rows.push('<tr class="outcome-' + escapeHtml(t.outcome) + '">' +
-                        '<td>' + escapeHtml(item.label) + '</td>' +
-                        '<td>' + escapeHtml(item.function) + '</td>' +
-                        '<td>' + escapeHtml(t.testValue) + '</td>' +
-                        '<td>' + escapeHtml(t.outcome) + '</td>' +
-                        '<td>' + changesToHtml(t.changes) + '</td>' +
-                        '<td>' + (t.restored ? 'yes' : 'NO') + '</td>' +
-                        '</tr>');
-                    if (t.restoreChanges && t.restoreChanges.length) {
-                        rows.push('<tr class="outcome-restore-mismatch"><td colspan="6"><i>still different from baseline after the restore attempt:</i><br>\n' +
-                            changesToHtml(t.restoreChanges) + '</td></tr>');
-                    }
-                });
+                rows = rows.concat(itemReportRows(itemReport.item, itemReport));
             });
             var needAttention = report.filter(function (r) {
                 return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
@@ -206,6 +215,42 @@
                 '</body>\n</html>\n';
         }
 
+        // One row for a field that hasn't finished testing yet - either still waiting its turn
+        // ("pending") or the one currently being tested ("testing now..."), rendered the same
+        // width as a finished row (itemReportRows() above) so the table doesn't jump around as
+        // rows switch from this placeholder to their real outcome.
+        function writeLearnPendingRow(item, statusText, cssClass) {
+            return '<tr class="' + cssClass + '"><td>' + escapeHtml(item.label) + '</td>' +
+                '<td>' + escapeHtml(item.function) + '</td>' +
+                '<td colspan="4"><i>' + escapeHtml(statusText) + '</i></td></tr>';
+        }
+
+        // Renders the FULL field list every time this is called: every item already finished
+        // gets its real outcome (same rows as the final downloaded report, via itemReportRows()
+        // - including "collision"/"ambiguous"/etc rows in red, not just a green checkmark), the
+        // one currently running (if the test is still going) is marked as such, and everything
+        // after that is shown as still pending. This is what lets Klaus actually see, while the
+        // run is going, which fields have already been tested and whether each one succeeded -
+        // not just a single "Testing field X (12/32)..." status line - per his feedback that the
+        // old single-line status wasn't übersichtlich (clear/at-a-glance) enough.
+        function renderWriteLearnLiveTable(items, completed, currentIndex, running) {
+            var $table = $('#writeLearnLiveTable');
+            var rows = [];
+            items.forEach(function (item, idx) {
+                if (idx < completed.length) {
+                    rows = rows.concat(itemReportRows(item, completed[idx]));
+                    return;
+                }
+                if (running && idx === currentIndex) {
+                    rows.push(writeLearnPendingRow(item, _('testing now...'), 'outcome-testing'));
+                    return;
+                }
+                rows.push(writeLearnPendingRow(item, _('pending'), 'outcome-pending'));
+            });
+            $table.find('tbody').html(rows.join('\n'));
+            $table.show();
+        }
+
         // Fills the preset dropdown from the adapter (see main.js's handleListWriteLearnPresets-
         // Message()) - called once from load() below, same lifecycle as the rest of the page.
         function populateWriteLearnPresets() {
@@ -229,6 +274,7 @@
 
             $button.prop('disabled', true);
             $status.text(_('Running write-learn test... this writes small test values to the heat pump and pauses normal polling until it finishes.'));
+            $('#writeLearnLiveTable').hide().find('tbody').empty();
 
             var start = await sendToAdapterPromise('startWriteLearnTest', { preset: preset, confirmation: confirmation });
             $('#writeLearnConfirm').val(''); // never leave the confirmation text sitting in the field
@@ -237,6 +283,10 @@
                 $status.text(_('Write-learn test failed: ') + ((start && start.error) || _('unknown error')));
                 return;
             }
+            // Full field list, drawn as "pending" right away - before even the first one has
+            // started - so Klaus sees the whole scope of the run immediately, not just the one
+            // field the status line happens to be on.
+            renderWriteLearnLiveTable(start.items, [], 0, true);
 
             var progress;
             for (; ;) {
@@ -249,6 +299,7 @@
                 }
                 if (progress.running) {
                     $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
+                    renderWriteLearnLiveTable(start.items, progress.completed || [], progress.index, true);
                     continue;
                 }
                 break; // finished (progress.done)
@@ -261,6 +312,7 @@
             }
             var version = progress.version;
             var report = progress.report;
+            renderWriteLearnLiveTable(start.items, report, report.length, false);
             var needAttention = report.filter(function (r) {
                 return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
             }).length;
@@ -414,6 +466,21 @@
             </div>
             <div class="col s12">
                 <span id="writeLearnStatus"></span>
+            </div>
+            <div class="col s12">
+                <table id="writeLearnLiveTable" style="display:none">
+                    <thead>
+                        <tr>
+                            <th class="translate">Field</th>
+                            <th class="translate">Function</th>
+                            <th class="translate">Test value</th>
+                            <th class="translate">Outcome</th>
+                            <th class="translate">Changes</th>
+                            <th class="translate">Restored</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
             </div>
         </div>
     </div>

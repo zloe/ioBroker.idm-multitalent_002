@@ -30,3 +30,42 @@ label > i[title] {
 }
 
 /* Add your styles here */
+
+/* Write-learn mode's live field-by-field table (index_m.html's renderWriteLearnLiveTable()) -
+   same outcome colors as the downloadable report's own inline <style> (buildWriteLearnReport-
+   Html() in the same file), so the live view and the final report read as the same tool shown
+   two ways, not two different ones. */
+#writeLearnLiveTable {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 0.5em;
+}
+#writeLearnLiveTable th,
+#writeLearnLiveTable td {
+    border: 1px solid #ccc;
+    padding: 4px 8px;
+    text-align: left;
+    font-family: monospace;
+    vertical-align: top;
+    font-size: 0.85em;
+}
+#writeLearnLiveTable th {
+    background: #eee;
+    font-family: sans-serif;
+}
+#writeLearnLiveTable tr.outcome-confirmed,
+#writeLearnLiveTable tr.outcome-no-effect {
+    background: #eaffea;
+}
+#writeLearnLiveTable tr.outcome-collision,
+#writeLearnLiveTable tr.outcome-ambiguous,
+#writeLearnLiveTable tr.outcome-restore-mismatch,
+#writeLearnLiveTable tr.outcome-error {
+    background: #ffecec;
+}
+#writeLearnLiveTable tr.outcome-testing {
+    background: #fff8e1;
+}
+#writeLearnLiveTable tr.outcome-pending {
+    color: #999;
+}

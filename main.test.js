@@ -596,13 +596,14 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', sinon.match({ error: sinon.match(/no fields/) }), 'cb1')).to.be.true;
             });
 
-            it('replies with { started: true, total } immediately and sets session.writeLearnActive for the duration of the run', async () => {
+            it('replies with { started: true, total, items } immediately and sets session.writeLearnActive for the duration of the run', async () => {
                 let resolveRun;
                 runWriteLearnTestStub.returns(new Promise(resolve => { resolveRun = resolve; }));
                 buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
-                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest', { started: true, total: 1 }, 'cb1')).to.be.true;
+                expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'startWriteLearnTest',
+                    { started: true, total: 1, items: [{ label: 'A', function: 1 }] }, 'cb1')).to.be.true;
                 expect(wlSession.writeLearnActive, 'should be set as soon as the run starts, not only once it finishes').to.be.true;
 
                 resolveRun([{ item: { label: 'A' }, outcome: 'ok', tests: [] }]);
@@ -631,7 +632,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 expect(wlAdapter.sendTo.calledOnceWith('admin.0', 'getWriteLearnProgress', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
             });
 
-            it('reports { running: true, index, total, label } while the run is in progress', () => {
+            it('reports { running: true, index, total, label, completed: [] } while the run is in progress and nothing has finished yet', () => {
                 const items = [
                     { label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 },
                     { label: 'B', function: 2, length: 1, factor: 1, testDelta: 1 },
@@ -644,7 +645,26 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: true, index: 1, total: 2, label: 'B' }, 'cb2')).to.be.true;
+                    { running: true, index: 1, total: 2, label: 'B', completed: [] }, 'cb2')).to.be.true;
+            });
+
+            it('reports completed so far (each with its full itemReport) alongside the item currently in progress', () => {
+                const items = [
+                    { label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 },
+                    { label: 'B', function: 2, length: 1, factor: 1, testDelta: 1 },
+                ];
+                const itemAReport = { item: items[0], outcome: 'ok', tests: [{ testValue: 1, outcome: 'confirmed', changes: [], restored: true }] };
+                buildPresetStub.returns(items);
+                runWriteLearnTestStub.callsFake((_session, _idm, _version, _items, opts) => {
+                    opts.onProgress({ index: 0, total: 2, item: items[0] });
+                    opts.onItemComplete({ index: 0, total: 2, item: items[0], itemReport: itemAReport });
+                    opts.onProgress({ index: 1, total: 2, item: items[1] });
+                    return new Promise(() => { });
+                });
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
+                    { running: true, index: 1, total: 2, label: 'B', completed: [itemAReport] }, 'cb2')).to.be.true;
             });
 
             it('reports the report and connected firmware version once the run finished successfully', async () => {

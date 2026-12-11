@@ -354,5 +354,101 @@ systemDictionary = {
         'es': 'necesitan atención. Descargando informe...',
         'pl': 'wymaga uwagi. Pobieranie raportu...',
         'zh-cn': '个需要注意。正在下载报告...'
+    },
+    'Field': {
+        'en': 'Field',
+        'de': 'Feld',
+        'ru': 'Поле',
+        'pt': 'Campo',
+        'nl': 'Veld',
+        'fr': 'Champ',
+        'it': 'Campo',
+        'es': 'Campo',
+        'pl': 'Pole',
+        'zh-cn': '字段'
+    },
+    'Function': {
+        'en': 'Function',
+        'de': 'Funktion',
+        'ru': 'Функция',
+        'pt': 'Função',
+        'nl': 'Functie',
+        'fr': 'Fonction',
+        'it': 'Funzione',
+        'es': 'Función',
+        'pl': 'Funkcja',
+        'zh-cn': '功能'
+    },
+    'Test value': {
+        'en': 'Test value',
+        'de': 'Testwert',
+        'ru': 'Тестовое значение',
+        'pt': 'Valor de teste',
+        'nl': 'Testwaarde',
+        'fr': 'Valeur de test',
+        'it': 'Valore di test',
+        'es': 'Valor de prueba',
+        'pl': 'Wartość testowa',
+        'zh-cn': '测试值'
+    },
+    'Outcome': {
+        'en': 'Outcome',
+        'de': 'Ergebnis',
+        'ru': 'Результат',
+        'pt': 'Resultado',
+        'nl': 'Resultaat',
+        'fr': 'Résultat',
+        'it': 'Risultato',
+        'es': 'Resultado',
+        'pl': 'Wynik',
+        'zh-cn': '结果'
+    },
+    'Changes': {
+        'en': 'Changes',
+        'de': 'Änderungen',
+        'ru': 'Изменения',
+        'pt': 'Alterações',
+        'nl': 'Wijzigingen',
+        'fr': 'Modifications',
+        'it': 'Modifiche',
+        'es': 'Cambios',
+        'pl': 'Zmiany',
+        'zh-cn': '变化'
+    },
+    'Restored': {
+        'en': 'Restored',
+        'de': 'Wiederhergestellt',
+        'ru': 'Восстановлено',
+        'pt': 'Restaurado',
+        'nl': 'Hersteld',
+        'fr': 'Restauré',
+        'it': 'Ripristinato',
+        'es': 'Restaurado',
+        'pl': 'Przywrócono',
+        'zh-cn': '已恢复'
+    },
+    'pending': {
+        'en': 'pending',
+        'de': 'ausstehend',
+        'ru': 'ожидает',
+        'pt': 'pendente',
+        'nl': 'in afwachting',
+        'fr': 'en attente',
+        'it': 'in attesa',
+        'es': 'pendiente',
+        'pl': 'oczekuje',
+        'zh-cn': '待处理'
+    },
+    'testing now...': {
+        'en': 'testing now...',
+        'de': 'wird gerade getestet...',
+        'ru': 'тестируется сейчас...',
+        'pt': 'testando agora...',
+        'nl': 'wordt nu getest...',
+        'fr': 'en cours de test...',
+        'it': 'in fase di test...',
+        'es': 'probando ahora...',
+        'pl': 'testowane teraz...',
+        'zh-cn': '正在测试中...'
     }
 };
