@@ -196,6 +196,18 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.4 (2026-12-11)
+* (zloe) write-learn mode now logs what it's actually doing: one line per field at info level when
+  it starts being tested and again once it finishes - confirmed/no-effect stay at info,
+  collision/ambiguous/restore-mismatch/error log at warn instead, with the exact decoded
+  before/after values for everything that changed. The several internal full-block re-scans each
+  field triggers (previously the only thing visible in the log, as a flood of "block scan:
+  requesting block XX" lines) now log at debug instead. Also documented, in the README and briefly
+  in the admin UI itself: you can leave the admin page while a run is going (it runs entirely on the
+  adapter), what an `error` outcome and an adapter restart mid-run actually mean for a field that
+  may have been left un-restored, and what to check at the physical panel - see
+  [If something goes wrong](#if-something-goes-wrong)
+
 ### 2.4.3 (2026-12-11)
 * (zloe) split the admin UI into two tabs, "Settings" (the ordinary connection config) and
   "Diagnostics" (Scan data blocks + Write-learn mode, including its new live table from 2.4.2
