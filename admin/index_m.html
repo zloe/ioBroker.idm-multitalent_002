@@ -41,6 +41,10 @@
             onChange(false);
             // reinitialize all the Materialize labels on the page if you are dynamically adding inputs:
             if (M) M.updateTextFields();
+            // Wires up the "Settings"/"Diagnostics" tabs (see the <ul class="tabs"> markup below) -
+            // without this, Materialize never turns that markup into an actual tab widget, and both
+            // panels would just show stacked on top of each other instead.
+            if (M) M.Tabs.init(document.querySelectorAll('.tabs'));
             populateWriteLearnPresets();
         }
 
@@ -398,90 +402,113 @@
             </div>
         </div>
 
-        <!-- Put your content here -->
-
-        <!-- For example columns with settings: -->
-        <!--<div class="col s6 input-field">
-            <input type="text" class="value" id="serialport" />
-            <label for="serialport" class="translate">Serial Port</label>
-        </div>
-    -->
-        <div class="col s6 input-field">
-            <input type="text" class="value" id="tcpserverip" />
-            <label for="tcpserverip" class="translate">TCP Server IP</label>
-        </div>
-        <div class="col s6 input-field">
-            <input type="text" class="value" id="tcpserverport" />
-            <label for="tcpserverport" class="translate">TCP Server Port</label>
-        </div>
-        <div class="col s6 input-field">
-            <input type="text" class="value" id="pollinterval" />
-            <label for="pollinterval" class="translate">Poll interval for sensor, status and error data [s]</label>
-        </div>
-        <div class="col s6 input-field">
-            <input type="text" class="value" id="reconnectinterval" />
-            <label for="reconnectinterval" class="translate">Reconnect interval after connection got lost or could not be established [s]</label>
-        </div>
-        <div class="col s12 input-field">
-            <input type="text" class="value" id="dataBlocksDir" />
-            <label for="dataBlocksDir" class="translate">Custom data blocks directory (absolute path, optional - one JSON file per firmware version, overrides the matching built-in definition; leave empty to only use the built-in definitions)</label>
-        </div>
-
+        <!-- Two tabs rather than one long scrolling page: "Settings" for the ordinary connection
+        config (rarely touched once set up), "Diagnostics" for Scan data blocks / Write-learn mode
+        - both of which can grow a sizeable results table (see writeLearnLiveTable) that wants the
+        full page height to itself rather than competing with the settings fields above it for
+        room. M.Tabs.init() (see load() below) wires the <ul class="tabs"> to these two panels by
+        their id. -->
         <div class="row">
             <div class="col s12">
-                <h6 class="translate">Scan data blocks</h6>
-                <p class="translate">Probes a range of data block ids against the connected control and offers the raw results as a downloadable HTML report - useful to investigate an unsupported or incompletely-supported firmware. If a known firmware is currently being polled, this pauses that polling (and any pending write) until the scan finishes, then resumes automatically.</p>
-            </div>
-            <div class="col s3 input-field">
-                <input type="text" id="scanFromBlock" value="00" maxlength="2" />
-                <label for="scanFromBlock" class="translate">From block (hex)</label>
-            </div>
-            <div class="col s3 input-field">
-                <input type="text" id="scanToBlock" value="20" maxlength="2" />
-                <label for="scanToBlock" class="translate">To block (hex)</label>
-            </div>
-            <div class="col s6">
-                <button id="scanButton" class="btn waves-effect waves-light translate" type="button" onclick="startBlockScan()">Start scan</button>
-            </div>
-            <div class="col s12">
-                <span id="scanStatus"></span>
+                <ul class="tabs">
+                    <li class="tab col s6"><a class="active translate" href="#tabSettings">Settings</a></li>
+                    <li class="tab col s6"><a class="translate" href="#tabDiagnostics">Diagnostics</a></li>
+                </ul>
             </div>
         </div>
 
-        <div class="row">
-            <div class="col s12">
-                <h6 class="translate">Write-learn mode (experimental)</h6>
-                <p class="translate">For one field at a time: writes a small, safe test value to the connected heat pump, re-reads every data block to see exactly what changed, then restores the original value before moving to the next field. Confirms that a field's function id really is wired to the right register - a wrong or colliding id would otherwise go unnoticed. Like Scan data blocks above, this pauses normal polling and writing for the whole run; only the selected preset's fields are tested, one at a time, always restored before continuing.</p>
+        <div id="tabSettings" class="col s12">
+
+            <!-- Put your content here -->
+
+            <!-- For example columns with settings: -->
+            <!--<div class="col s6 input-field">
+                <input type="text" class="value" id="serialport" />
+                <label for="serialport" class="translate">Serial Port</label>
+            </div>
+        -->
+            <div class="col s6 input-field">
+                <input type="text" class="value" id="tcpserverip" />
+                <label for="tcpserverip" class="translate">TCP Server IP</label>
             </div>
             <div class="col s6 input-field">
-                <select id="writeLearnPreset"></select>
-                <label class="translate">Preset</label>
+                <input type="text" class="value" id="tcpserverport" />
+                <label for="tcpserverport" class="translate">TCP Server Port</label>
             </div>
             <div class="col s6 input-field">
-                <input type="text" id="writeLearnConfirm" maxlength="3" autocomplete="off" />
-                <label for="writeLearnConfirm" class="translate">Type "iDM" to confirm - this will write real test values to the heat pump</label>
+                <input type="text" class="value" id="pollinterval" />
+                <label for="pollinterval" class="translate">Poll interval for sensor, status and error data [s]</label>
             </div>
-            <div class="col s12">
-                <button id="writeLearnButton" class="btn waves-effect waves-light translate" type="button" onclick="startWriteLearnTest()">Start write-learn test</button>
+            <div class="col s6 input-field">
+                <input type="text" class="value" id="reconnectinterval" />
+                <label for="reconnectinterval" class="translate">Reconnect interval after connection got lost or could not be established [s]</label>
             </div>
-            <div class="col s12">
-                <span id="writeLearnStatus"></span>
+            <div class="col s12 input-field">
+                <input type="text" class="value" id="dataBlocksDir" />
+                <label for="dataBlocksDir" class="translate">Custom data blocks directory (absolute path, optional - one JSON file per firmware version, overrides the matching built-in definition; leave empty to only use the built-in definitions)</label>
             </div>
-            <div class="col s12">
-                <table id="writeLearnLiveTable" style="display:none">
-                    <thead>
-                        <tr>
-                            <th class="translate">Field</th>
-                            <th class="translate">Function</th>
-                            <th class="translate">Test value</th>
-                            <th class="translate">Outcome</th>
-                            <th class="translate">Changes</th>
-                            <th class="translate">Restored</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+
+        </div>
+
+        <div id="tabDiagnostics" class="col s12">
+
+            <div class="row">
+                <div class="col s12">
+                    <h6 class="translate">Scan data blocks</h6>
+                    <p class="translate">Probes a range of data block ids against the connected control and offers the raw results as a downloadable HTML report - useful to investigate an unsupported or incompletely-supported firmware. If a known firmware is currently being polled, this pauses that polling (and any pending write) until the scan finishes, then resumes automatically.</p>
+                </div>
+                <div class="col s3 input-field">
+                    <input type="text" id="scanFromBlock" value="00" maxlength="2" />
+                    <label for="scanFromBlock" class="translate">From block (hex)</label>
+                </div>
+                <div class="col s3 input-field">
+                    <input type="text" id="scanToBlock" value="20" maxlength="2" />
+                    <label for="scanToBlock" class="translate">To block (hex)</label>
+                </div>
+                <div class="col s6">
+                    <button id="scanButton" class="btn waves-effect waves-light translate" type="button" onclick="startBlockScan()">Start scan</button>
+                </div>
+                <div class="col s12">
+                    <span id="scanStatus"></span>
+                </div>
             </div>
+
+            <div class="row">
+                <div class="col s12">
+                    <h6 class="translate">Write-learn mode (experimental)</h6>
+                    <p class="translate">For one field at a time: writes a small, safe test value to the connected heat pump, re-reads every data block to see exactly what changed, then restores the original value before moving to the next field. Confirms that a field's function id really is wired to the right register - a wrong or colliding id would otherwise go unnoticed. Like Scan data blocks above, this pauses normal polling and writing for the whole run; only the selected preset's fields are tested, one at a time, always restored before continuing.</p>
+                </div>
+                <div class="col s6 input-field">
+                    <select id="writeLearnPreset"></select>
+                    <label class="translate">Preset</label>
+                </div>
+                <div class="col s6 input-field">
+                    <input type="text" id="writeLearnConfirm" maxlength="3" autocomplete="off" />
+                    <label for="writeLearnConfirm" class="translate">Type "iDM" to confirm - this will write real test values to the heat pump</label>
+                </div>
+                <div class="col s12">
+                    <button id="writeLearnButton" class="btn waves-effect waves-light translate" type="button" onclick="startWriteLearnTest()">Start write-learn test</button>
+                </div>
+                <div class="col s12">
+                    <span id="writeLearnStatus"></span>
+                </div>
+                <div class="col s12">
+                    <table id="writeLearnLiveTable" style="display:none">
+                        <thead>
+                            <tr>
+                                <th class="translate">Field</th>
+                                <th class="translate">Function</th>
+                                <th class="translate">Test value</th>
+                                <th class="translate">Outcome</th>
+                                <th class="translate">Changes</th>
+                                <th class="translate">Restored</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
         </div>
     </div>
 

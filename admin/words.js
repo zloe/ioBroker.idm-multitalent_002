@@ -7,6 +7,30 @@
 // (source) text for any key missing here, so a stale/incomplete dictionary fails silently
 // rather than with an error.
 systemDictionary = {
+    'Settings': {
+        'en': 'Settings',
+        'de': 'Einstellungen',
+        'ru': 'Настройки',
+        'pt': 'Configurações',
+        'nl': 'Instellingen',
+        'fr': 'Paramètres',
+        'it': 'Impostazioni',
+        'es': 'Configuración',
+        'pl': 'Ustawienia',
+        'zh-cn': '设置'
+    },
+    'Diagnostics': {
+        'en': 'Diagnostics',
+        'de': 'Diagnose',
+        'ru': 'Диагностика',
+        'pt': 'Diagnóstico',
+        'nl': 'Diagnose',
+        'fr': 'Diagnostic',
+        'it': 'Diagnostica',
+        'es': 'Diagnóstico',
+        'pl': 'Diagnostyka',
+        'zh-cn': '诊断'
+    },
     'TCP Server IP': {
         'en': 'TCP Server IP',
         'de': 'TCP-Server-IP',

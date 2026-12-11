@@ -66,7 +66,9 @@ id underneath was accidentally left pointing at the previous firmware's register
 file-consistency check can catch that; only actually writing to the real register and observing
 what changes can.
 
-That is what **write-learn mode** does, available in the admin UI right below "Scan data blocks":
+That is what **write-learn mode** does, available in the admin UI's "Diagnostics" tab, right below
+"Scan data blocks" (both moved into their own tab, separate from the ordinary connection settings,
+so the results tables either one can produce have the full page to themselves):
 for a curated set of fields, one at a time, it
 
 1. reads every known data block as a baseline,
