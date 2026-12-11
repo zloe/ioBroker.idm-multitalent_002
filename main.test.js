@@ -624,6 +624,78 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 expect(wlSession.writeLearnActive, 'a crashed run must not permanently wedge every future write').to.be.false;
                 expect(wlAdapter.writeLearnRunning, 'a crashed run must not permanently block starting another one').to.be.false;
             });
+
+            it('logs which field is being tested now, at info level, every time onProgress fires', () => {
+                runWriteLearnTestStub.returns(new Promise(() => { }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                const onProgress = runWriteLearnTestStub.firstCall.args[4].onProgress;
+                onProgress({ index: 2, total: 5, item: { label: 'Heizkreis-B.RaumeinflussAuf', function: 34 } });
+
+                expect(wlAdapter.log.info.calledWithMatch(/write-learn: testing "Heizkreis-B\.RaumeinflussAuf" \(function 34, 3\/5\)/)).to.be.true;
+            });
+
+            it('logs a confirmed/no-effect test result at info level, with the field, test value and decoded changes', () => {
+                runWriteLearnTestStub.returns(new Promise(() => { }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                const onItemComplete = runWriteLearnTestStub.firstCall.args[4].onItemComplete;
+                const item = { label: 'Heizkreis-B.RaumeinflussAuf', function: 34 };
+                const itemReport = {
+                    item, outcome: 'ok', tests: [{
+                        testValue: 2, outcome: 'confirmed', restored: true,
+                        changes: [{ block: '04', label: 'Heizkreis-B.RaumeinflussAuf', func: 34, beforeHex: '01', afterHex: '02', beforeValue: 1, afterValue: 2 }],
+                    }],
+                };
+                onItemComplete({ index: 0, total: 1, item, itemReport });
+
+                expect(wlAdapter.log.warn.called, 'a clean confirmed result needs no attention').to.be.false;
+                expect(wlAdapter.log.info.calledWithMatch(
+                    /write-learn: "Heizkreis-B\.RaumeinflussAuf" \(function 34\) test value 2 -> confirmed\. Changes: 04 Heizkreis-B\.RaumeinflussAuf \[func=34\]: 01 -> 02 \(1 -> 2\)/
+                )).to.be.true;
+            });
+
+            it('logs a collision/ambiguous/restore-mismatch test result at WARN level (not info), so it stands out', () => {
+                runWriteLearnTestStub.returns(new Promise(() => { }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                const onItemComplete = runWriteLearnTestStub.firstCall.args[4].onItemComplete;
+                const item = { label: 'Heizkreis-C.RaumeinflussAuf', function: 76 };
+                const itemReport = {
+                    item, outcome: 'ok', tests: [{
+                        testValue: 1, outcome: 'collision', restored: false,
+                        changes: [
+                            { block: '04', label: 'Heizkreis-C.RaumeinflussAuf', func: 76, beforeHex: '00', afterHex: '01', beforeValue: 0, afterValue: 1 },
+                            { block: '07', label: 'Heizkreis-X.Unrelated', func: 99, beforeHex: '05', afterHex: '09', beforeValue: 5, afterValue: 9 },
+                        ],
+                    }],
+                };
+                onItemComplete({ index: 0, total: 1, item, itemReport });
+
+                expect(wlAdapter.log.warn.calledWithMatch(
+                    /write-learn: "Heizkreis-C\.RaumeinflussAuf" \(function 76\) test value 1 -> collision, NOT restored\. Changes: .*Heizkreis-X\.Unrelated/
+                )).to.be.true;
+                expect(wlAdapter.log.info.calledWithMatch(/test value 1 -> collision/),
+                    'must not ALSO log the test result itself at info level').to.be.false;
+            });
+
+            it('logs an error outcome at WARN level with a hint to check the physical panel', () => {
+                runWriteLearnTestStub.returns(new Promise(() => { }));
+                buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                const onItemComplete = runWriteLearnTestStub.firstCall.args[4].onItemComplete;
+                const item = { label: 'Does.NotExist', function: 12345 };
+                const itemReport = { item, outcome: 'error', error: 'a write did not finish sending within 20000ms' };
+                onItemComplete({ index: 0, total: 1, item, itemReport });
+
+                expect(wlAdapter.log.warn.calledWithMatch(
+                    /write-learn: "Does\.NotExist" \(function 12345\) -> ERROR: a write did not finish sending within 20000ms.*check this field at the physical panel/
+                )).to.be.true;
+            });
         });
 
         describe('getWriteLearnProgress', () => {

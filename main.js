@@ -16,6 +16,24 @@ const { IdmSession } = require('./lib/idm-session');
 const { runWriteLearnTest } = require('./lib/write-learn');
 const { buildPreset, listPresets } = require('./lib/write-learn-presets');
 
+/**
+ * Renders a WriteLearnTestResult's (or restore's) `changes` array as one compact, plain-text log
+ * line - same information as the admin UI's own changesToHtml() (admin/index_m.html), just without
+ * the HTML, and joined with "; " instead of line breaks so it stays one single log entry. Used
+ * only for logging (see handleStartWriteLearnTestMessage() below) - the live admin UI table and
+ * the final downloadable report are unaffected by this and keep rendering straight from the same
+ * `changes` data themselves.
+ * @param {Array<{block: string, label: string, func: number|null, beforeHex: string|null, afterHex: string|null, beforeValue: number|null, afterValue: number|null}>} changes
+ */
+function changesToLogText(changes) {
+    if (!changes || !changes.length) return '(none)';
+    return changes.map((c) => {
+        const funcPart = (c.func !== null && c.func !== undefined) ? ' [func=' + c.func + ']' : '';
+        const valuePart = (c.beforeValue !== null && c.afterValue !== null) ? ' (' + c.beforeValue + ' -> ' + c.afterValue + ')' : '';
+        return c.block + ' ' + c.label + funcPart + ': ' + (c.beforeHex || '') + ' -> ' + (c.afterHex || '') + valuePart;
+    }).join('; ');
+}
+
 class IdmMultitalent002 extends utils.Adapter {
 
     /**
@@ -615,8 +633,35 @@ class IdmMultitalent002 extends utils.Adapter {
         this.writeLearnRunning = true;
         session.writeLearnActive = true;
         runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
-            onProgress: (p) => { this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label }; },
-            onItemComplete: (p) => { this.writeLearnCompleted.push(p.itemReport); },
+            onProgress: (p) => {
+                this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label };
+                // The only per-field line at info level while a run is going - everything else
+                // scanAll() triggers underneath it (lib/write-learn.js) logs at debug (see
+                // IdmSession#scanDataBlocks()'s quiet option), specifically so this and the
+                // onItemComplete line below are the ones that actually stand out in the log,
+                // instead of being buried under a flood of "block scan: requesting block XX"
+                // lines from the several full re-scans each field needs.
+                this.log.info('write-learn: testing "' + p.item.label + '" (function ' + p.item.function + ', ' +
+                    (p.index + 1) + '/' + p.total + ')');
+            },
+            onItemComplete: (p) => {
+                this.writeLearnCompleted.push(p.itemReport);
+                const label = '"' + p.item.label + '" (function ' + p.item.function + ')';
+                if (p.itemReport.outcome === 'error') {
+                    this.log.warn('write-learn: ' + label + ' -> ERROR: ' + p.itemReport.error +
+                        ' - if a test write was already sent before this happened, it may not have been restored; check this field at the physical panel');
+                    return;
+                }
+                p.itemReport.tests.forEach((t) => {
+                    const needsAttention = t.outcome !== 'confirmed' && t.outcome !== 'no-effect';
+                    const line = 'write-learn: ' + label + ' test value ' + t.testValue + ' -> ' + t.outcome +
+                        (t.restored ? '' : ', NOT restored') + '. Changes: ' + changesToLogText(t.changes) +
+                        (t.restoreChanges && t.restoreChanges.length
+                            ? '. Still different from baseline after restore: ' + changesToLogText(t.restoreChanges)
+                            : '');
+                    if (needsAttention) this.log.warn(line); else this.log.info(line);
+                });
+            },
         }).then(report => {
             this.writeLearnResult = { done: true, report, version: this.idmControlVersion };
         }).catch(e => {
