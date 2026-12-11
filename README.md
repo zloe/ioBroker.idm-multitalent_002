@@ -112,6 +112,49 @@ if a field turned out to be wired wrong:
 A run pauses normal polling/writing for its whole duration and resumes automatically once it
 finishes, same as a block scan.
 
+### If something goes wrong
+
+**Do you have to stay on the admin page while a run is going?** No - the run itself happens
+entirely on the adapter side (every read, write and restore is driven from the adapter process);
+the admin page only polls for status once a second to update what it shows you. Closing the tab,
+switching to a different admin section, or closing the browser entirely does not pause, cancel, or
+otherwise affect a run that has already started. The one thing it costs you: this page has no way
+to reattach to a run already in progress if you leave and come back - trying to start a new one
+just gets you "a data block scan or write-learn test is already in progress" until the first one
+finishes. The ioBroker log (next paragraph) is the reliable way to check on it without the live
+table.
+
+**What shows up in the log.** Every field gets two lines at the adapter's normal "info" level: one
+when it starts being tested, one with the outcome once it finishes - `confirmed`/`no-effect` stay at
+info level, anything needing attention (`collision`/`ambiguous`/`restore-mismatch`, or an outright
+`error`) logs at `warn` instead, together with the exact decoded before/after values for everything
+that changed, not just the one field being tested. (The flood of `block scan: requesting block XX`
+lines the several internal re-reads behind each field used to log at info is now at `debug`,
+specifically so these two lines are what you actually see.)
+
+**If a field reports `error`.** Unlike a safely-detected `collision` (always restored and logged in
+full) or a plain `no-effect`, `error` means something - usually a timeout waiting for the heat pump
+to acknowledge a write, or a dropped connection - interrupted the test partway through, and
+depending on exactly when, the TEST value may already have been written with no further automatic
+attempt to restore it. The log line names the field and its function id; check that field's current
+value at the physical control panel against what it should normally be before trusting it again.
+(`restore-mismatch` is the related case where a restore WAS attempted but didn't fully take -
+same manual check applies.)
+
+**If the adapter itself restarts while a run is in progress** - you restart it from ioBroker admin,
+the ioBroker host reboots, or it crashes - everything this feature knows about that run (progress,
+which field was mid-test, the eventual report) lives only in memory and is gone the moment the
+adapter process is gone. The run does not resume, and neither the adapter's states nor the admin UI
+will show afterwards that it was interrupted. The log is what survives this: look for the last
+`write-learn: testing "..."` line before the restart - if no matching `write-learn: "..." test value
+... -> ...` line follows it, that field may be exactly the one left mid-test, and is worth checking
+at the panel.
+
+**While a run is going,** avoid making changes at the physical control panel yourself - normal
+polling and writing are paused for the whole run regardless of whether you're watching, so a manual
+change there wouldn't just go unnoticed, it could also get mistaken for a collision on whatever
+field happens to be tested next.
+
 ## Hardware setup
 You need an Ethernet-to-RS422 converter (also called a serial server or serial device server) to
 connect to the multitalent control - the adapter talks to it over the network (TCP), and it talks

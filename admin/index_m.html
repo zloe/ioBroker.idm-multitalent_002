@@ -477,6 +477,7 @@
                 <div class="col s12">
                     <h6 class="translate">Write-learn mode (experimental)</h6>
                     <p class="translate">For one field at a time: writes a small, safe test value to the connected heat pump, re-reads every data block to see exactly what changed, then restores the original value before moving to the next field. Confirms that a field's function id really is wired to the right register - a wrong or colliding id would otherwise go unnoticed. Like Scan data blocks above, this pauses normal polling and writing for the whole run; only the selected preset's fields are tested, one at a time, always restored before continuing.</p>
+                    <p class="translate">You can leave this page while a run is going - it keeps running on the adapter regardless, and every field's progress and outcome is also logged (check the adapter's log if you navigate away, especially anything logged as a warning). If a field logs an error, or the adapter restarts before a run finishes, check that field's value at the physical control panel before trusting it again - see the README for details.</p>
                 </div>
                 <div class="col s6 input-field">
                     <select id="writeLearnPreset"></select>
