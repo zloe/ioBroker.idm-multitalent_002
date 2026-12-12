@@ -933,7 +933,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 102
+                    "function": 102,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Minute",
@@ -942,7 +943,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 103
+                    "function": 103,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Stunde",
@@ -951,7 +953,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 104
+                    "function": 104,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Tag",
@@ -960,7 +963,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 105
+                    "function": 105,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Monat",
@@ -969,7 +973,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 106
+                    "function": 106,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Jahr",
@@ -978,7 +983,8 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 136
+                    "function": 136,
+                    "volatile": true
                 }
             ]
         },

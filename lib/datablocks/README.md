@@ -105,6 +105,16 @@ definition (if any) is kept in that case rather than guessing which one to use.
       forwarded. **Only add these once you are sure of the correct value for your hardware** -
       this is sent to a live heat pump, and a wrong guess is enforced just as strictly as a
       correct one.
+    * `volatile` - optional, boolean. Marks a field whose value can legitimately change on its
+      own, independent of anything write-learn mode does, simply because the heat pump is live
+      and running - normal polling/state-creation treats it exactly like any other field, this
+      flag only matters to write-learn mode's own before/after comparison (`lib/write-learn.js`),
+      which ignores any change to a `volatile` field entirely so normal background drift during a
+      test is never mistaken for a collision. First used for the clock block (`Zeit.*`, see
+      below) - Klaus, 2026-12-12, after the very first live write-learn test on real hardware
+      turned up `Zeit.Monat`/`Zeit.Jahr` as unrelated "changes" alongside the field actually under
+      test: "die Zeit Werte sollten wir ignorieren beim Änderungsvergleich, die sind bestätigt und
+      haben für unsere Tests keine Bedeutung".
 
 ## Known operating-mode enumerations
 

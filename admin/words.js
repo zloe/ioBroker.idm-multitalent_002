@@ -355,6 +355,42 @@ systemDictionary = {
         'pl': 'Testowanie ',
         'zh-cn': '正在测试 '
     },
+    'current value': {
+        'en': 'current value',
+        'de': 'aktueller Wert',
+        'ru': 'текущее значение',
+        'pt': 'valor atual',
+        'nl': 'huidige waarde',
+        'fr': 'valeur actuelle',
+        'it': 'valore attuale',
+        'es': 'valor actual',
+        'pl': 'bieżąca wartość',
+        'zh-cn': '当前值'
+    },
+    'test value': {
+        'en': 'test value',
+        'de': 'Testwert',
+        'ru': 'тестовое значение',
+        'pt': 'valor de teste',
+        'nl': 'testwaarde',
+        'fr': 'valeur de test',
+        'it': 'valore di test',
+        'es': 'valor de prueba',
+        'pl': 'wartość testowa',
+        'zh-cn': '测试值'
+    },
+    'current value is outside the declared range for this field': {
+        'en': 'current value is outside the declared range for this field',
+        'de': 'aktueller Wert liegt bereits außerhalb des für dieses Feld deklarierten Bereichs',
+        'ru': 'текущее значение уже выходит за пределы диапазона, заданного для этого поля',
+        'pt': 'o valor atual já está fora do intervalo declarado para este campo',
+        'nl': 'huidige waarde ligt al buiten het voor dit veld opgegeven bereik',
+        'fr': 'la valeur actuelle est déjà hors de la plage déclarée pour ce champ',
+        'it': "il valore attuale è già fuori dall'intervallo dichiarato per questo campo",
+        'es': 'el valor actual ya está fuera del rango declarado para este campo',
+        'pl': 'bieżąca wartość jest już poza zadeklarowanym zakresem dla tego pola',
+        'zh-cn': '当前值已超出该字段声明的范围'
+    },
     'Write-learn test failed: ': {
         'en': 'Write-learn test failed: ',
         'de': 'Schreib-Lern-Test fehlgeschlagen: ',

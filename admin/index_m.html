@@ -371,7 +371,22 @@
                         renderWriteLearnPausedBanner(progress.paused);
                     } else {
                         renderWriteLearnPausedBanner(null);
-                        $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
+                        // Live before/test value, as soon as onTestStart (lib/write-learn.js) has
+                        // reported one for the field currently running - absent for the brief window
+                        // right after a new item starts, before its first probe's values are known
+                        // yet. Klaus, 2026-12-12: "es wäre gut wenn angezeigt wird was getestet wird,
+                        // also wert davor, test wert ggf alternativ test wert, schon während des
+                        // tests" - this is exactly that, refreshed on every one-second poll.
+                        var valueInfo = '';
+                        if (progress.testValue !== undefined && progress.testValue !== null) {
+                            valueInfo = ' - ' + _('current value') + ' ' +
+                                (progress.currentValue === null || progress.currentValue === undefined ? '?' : progress.currentValue) +
+                                ', ' + _('test value') + ' ' + progress.testValue;
+                            if (progress.outOfDeclaredRange) {
+                                valueInfo += ' (' + _('current value is outside the declared range for this field') + ')';
+                            }
+                        }
+                        $status.text(_('Testing ') + (progress.label || '') + ' (' + (progress.index + 1) + '/' + progress.total + ')...' + valueInfo);
                     }
                     continue;
                 }

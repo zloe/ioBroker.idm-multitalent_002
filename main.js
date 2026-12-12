@@ -75,7 +75,13 @@ class IdmMultitalent002 extends utils.Adapter {
         this.writeLearnRunning = false;
         // Updated via runWriteLearnTest()'s onProgress callback while writeLearnRunning - which
         // item (of how many) is currently being tested. Read by handleGetWriteLearnProgressMessage().
-        /** @type {{ index: number, total: number, label: string } | null} */
+        // currentValue/testValue/outOfDeclaredRange are added in right afterwards by the
+        // onTestStart callback, once the actual probe value for this item is known - absent (not
+        // just stale) for the brief window between onProgress firing and the first onTestStart for
+        // THIS item, since onProgress always starts a fresh object with none of them set. Klaus,
+        // 2026-12-12: "es wäre gut wenn angezeigt wird was getestet wird, also wert davor, test
+        // wert ggf alternativ test wert, schon während des tests".
+        /** @type {{ index: number, total: number, label: string, currentValue?: number|null, testValue?: number, outOfDeclaredRange?: boolean } | null} */
         this.writeLearnProgress = null;
         // Same role as blockScanResult, but for the write-learn run: set once runWriteLearnTest()
         // resolves/rejects, read (and left alone) by handleGetWriteLearnProgressMessage(), cleared
@@ -670,6 +676,24 @@ class IdmMultitalent002 extends utils.Adapter {
                 // lines from the several full re-scans each field needs.
                 this.log.info('write-learn: testing "' + p.item.label + '" (function ' + p.item.function + ', ' +
                     (p.index + 1) + '/' + p.total + ')');
+            },
+            onTestStart: (p) => {
+                this.writeLearnProgress = Object.assign({}, this.writeLearnProgress, {
+                    currentValue: p.currentValue, testValue: p.testValue, outOfDeclaredRange: p.outOfDeclaredRange,
+                });
+                const probeText = p.totalValues > 1 ? ' [probe ' + (p.valueIndex + 1) + '/' + p.totalValues + ']' : '';
+                const currentText = p.currentValue === null ? 'unknown' : String(p.currentValue);
+                let line = 'write-learn: "' + p.item.label + '" (function ' + p.item.function + ')' + probeText +
+                    ' - current value ' + currentText + ', testing ' + p.testValue;
+                if (p.outOfDeclaredRange) {
+                    // Not an error by itself - just surfaced loudly, since a correctly-wired field
+                    // can never already read outside its own declared range: on its own a sign this
+                    // field's declared byte position is wrong, before the write even reveals more.
+                    line += ' (current value is already outside the declared range for this field)';
+                    this.log.warn(line);
+                } else {
+                    this.log.info(line);
+                }
             },
             onItemComplete: (p) => {
                 this.writeLearnCompleted.push(p.itemReport);

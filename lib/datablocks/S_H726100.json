@@ -1512,7 +1512,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 202
+                    "function": 202,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Minute",
@@ -1521,7 +1522,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 203
+                    "function": 203,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Stunde",
@@ -1530,7 +1532,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 204
+                    "function": 204,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Tag",
@@ -1539,7 +1542,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 205
+                    "function": 205,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Monat",
@@ -1548,7 +1552,8 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 206
+                    "function": 206,
+                    "volatile": true
                 },
                 {
                     "statename": "Zeit.Jahr",
@@ -1557,7 +1562,8 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 236
+                    "function": 236,
+                    "volatile": true
                 }
             ],
             "wireLength": 11
