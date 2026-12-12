@@ -276,6 +276,8 @@ Example screenshots of objects:
   Klaus after his first live runs against real hardware, where the obvious next step after a
   collision was simply correcting it by hand right there and continuing, without restarting the
   whole preset
+
+### 2.4.7 (2026-12-12)
 * (zloe) a `testDelta` field (the common case for an already-writable field) that comes back
   `no-effect` now automatically retries once more with the OTHER delta direction, when that's
   itself in range, before concluding the function id really does nothing: a write that actually
