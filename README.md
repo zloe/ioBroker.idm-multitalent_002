@@ -280,6 +280,12 @@ Example screenshots of objects:
   hard-to-scan run-on sentence. It is now a real, height-capped bulleted list, so the decision
   buttons stay reachable underneath it. Klaus: "die Anzeige beim Re-Scan nach manueller Korrektur
   ist sehr unübersichtlich"
+* (zloe) every "I corrected it at the panel - check again" attempt (what was still different
+  against the baseline, and whether it eventually matched) is now recorded onto the field's own
+  report entry, so it also shows up in the downloadable report once the run finishes or is
+  stopped - previously it only ever appeared in the live pause banner while the run was still
+  going, and was gone without a trace the moment it ended. Klaus, after stopping a run: "im
+  download war der manuelle korrekturversuch und der re-scan nicht erwähnt"
 
 ### 2.4.8 (2026-12-12)
 * (zloe) split the admin UI's former "Diagnostics" tab into two: "Data block scan (new firmware)"
