@@ -250,6 +250,37 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.9 (2026-12-12)
+* (zloe) fixed a real bug Klaus' first live write-learn run turned up: a `testDelta` item whose
+  CURRENT value already reads outside its own declared `min`/`max` (only possible when the
+  field's declared byte position is wrong to begin with - a correctly-wired field can never
+  already violate its own range) used to fall back to an unclamped, possibly nonsensical test
+  value instead of a value the field's own definition actually allows. Example: "Heizkreis-C.
+  Betriebsart" (declared `min:0`/`max:5`) read back a current value of 257 on Klaus' hardware, and
+  write-learn tested it with 256 - now it tests the declared-range boundary (5) instead
+* (zloe) write-learn mode now shows the current value and the value being tested live, while the
+  test is actually running, not just in the final report - Klaus: "es wäre gut wenn angezeigt
+  wird was getestet wird, also wert davor, test wert ggf alternativ test wert, schon während des
+  tests". A current value already outside the field's declared range is called out explicitly,
+  both in the admin UI's status line and the log
+* (zloe) added a `volatile` flag for a data block field definition (see
+  `lib/datablocks/README.md`): marks a field whose value can legitimately change on its own,
+  simply because the heat pump is live and running, independent of anything write-learn mode
+  does. Write-learn's own before/after comparison now ignores any change to such a field
+  entirely, so normal background ticking is never mistaken for a collision. Applied for now to
+  the clock block (`Zeit.Sekunde`/`Minute`/`Stunde`/`Tag`/`Monat`/`Jahr`) in every bundled
+  firmware definition - Klaus, after the very first live test turned up `Zeit.Monat`/`Zeit.Jahr`
+  as unrelated "changes" alongside the field actually under test: "die Zeit Werte sollten wir
+  ignorieren beim Änderungsvergleich, die sind bestätigt und haben für unsere Tests keine
+  Bedeutung". Excluding confirmed SENSOR readings the same way is a follow-up, pending improving
+  how they're read in first
+* (zloe) fixed the paused-for-confirmation banner showing literal `&gt;` text instead of an arrow,
+  and squashing a long change list (a dozen-plus entries isn't unusual once unrelated sensor/
+  status drift on a live, running heat pump shows up alongside the actual correction) into one
+  hard-to-scan run-on sentence. It is now a real, height-capped bulleted list, so the decision
+  buttons stay reachable underneath it. Klaus: "die Anzeige beim Re-Scan nach manueller Korrektur
+  ist sehr unübersichtlich"
+
 ### 2.4.8 (2026-12-12)
 * (zloe) split the admin UI's former "Diagnostics" tab into two: "Data block scan (new firmware)"
   (purely read-only, for investigating an unsupported firmware) and its own **"EXPERT MODE: write
