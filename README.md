@@ -85,6 +85,13 @@ Then, for a curated set of fields, one at a time, it
    field's own function id and its own previously-read value, not by blindly re-sending the tested
    field's old value (which could restore the wrong width or scale if the two fields differ).
 
+For an already-writable field (nudged by a small delta from its live value rather than a list of
+explicit test values), a `no-effect` result - nothing changed anywhere - triggers one automatic
+retry with the OPPOSITE delta direction before it's trusted: a write that actually lands on the
+wrong register can coincidentally leave that register's byte unchanged, if it already happened to
+hold the value just written, which would otherwise hide a real miswiring behind an all-clear
+`no-effect`. The same coincidence landing on two distinct values is far less likely than on one.
+
 The result for each field is one of: **confirmed** (exactly the intended field changed, nothing
 else), **no-effect** (nothing changed anywhere - this function id doesn't seem to do anything on
 this firmware), **collision** (the write also changed one or more OTHER already-documented fields -
@@ -269,6 +276,15 @@ Example screenshots of objects:
   Klaus after his first live runs against real hardware, where the obvious next step after a
   collision was simply correcting it by hand right there and continuing, without restarting the
   whole preset
+* (zloe) a `testDelta` field (the common case for an already-writable field) that comes back
+  `no-effect` now automatically retries once more with the OTHER delta direction, when that's
+  itself in range, before concluding the function id really does nothing: a write that actually
+  lands on the wrong register can coincidentally leave that register's byte unchanged, if it
+  already happened to hold the value being written, which would otherwise be misreported as
+  `no-effect` - the same coincidence landing on two distinct probe values is far less likely than
+  on just one. Klaus: "wenn wir einen wert schreiben und der schreibt dann wo anders hin, könnte
+  der andere wert zufällig schon dieser wert gewesen sein, und wir sehen nicht dass irgendwas
+  geschrieben wurde ... dann wäre es gut einen noch anderen wert zu schreiben"
 
 ### 2.4.5 (2026-12-11)
 * (zloe) fixed a real deadlock in write-learn mode: a field's test write was enqueued to be sent,
