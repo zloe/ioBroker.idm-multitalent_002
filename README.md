@@ -287,6 +287,18 @@ Example screenshots of objects:
   going, and was gone without a trace the moment it ended. Klaus, after stopping a run: "im
   download war der manuelle korrekturversuch und der re-scan nicht erwähnt"
 
+### 2.4.10 (2026-12-12)
+* (zloe) fixed a serious bug: normal sensor/settings polling could permanently stop after a
+  write-learn run ended (finished, was aborted, or even crashed) - `request_data()` silently
+  refuses to do anything (or reschedule itself for later) while a run owns the connection, and
+  nothing ever called it again once the run was over to get things moving again, unlike a plain
+  data block scan (whose own finish handler already does exactly that). The adapter was then left
+  reading nothing at all until its next reconnect. Klaus, after stopping a run: "nach dem stoppen
+  des write tests liest der adapter nichts mehr" - the log showed "sensor: 0 sweeps; settings: 0
+  sweeps" for three consecutive 10-minute windows afterwards. 2.4.9 was already published by the
+  time this was found, so it ships here instead. If you're on 2.4.9 and hit this, restarting the
+  adapter instance brings it back immediately
+
 ### 2.4.8 (2026-12-12)
 * (zloe) split the admin UI's former "Diagnostics" tab into two: "Data block scan (new firmware)"
   (purely read-only, for investigating an unsupported firmware) and its own **"EXPERT MODE: write
