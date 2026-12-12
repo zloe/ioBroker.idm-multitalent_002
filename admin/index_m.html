@@ -209,6 +209,26 @@
                         changesToHtml(t.restoreChanges) + '</td></tr>');
                 }
             });
+            // recheckAttempts (main.js's onNeedsConfirmation 'recheck' handling - see
+            // lib/write-learn.js's own comment on why mutating itemReport there ends up here too)
+            // - every "I corrected it at the panel - check again" click for this item, in order.
+            // Previously this only ever showed up in the LIVE pause banner while the run was still
+            // going; once the run ended (finished or aborted) it was gone, nowhere in the
+            // downloadable report. Klaus, 2026-12-12, after stopping a run: "im download war der
+            // manuelle korrekturversuch und der re-scan nicht erwähnt".
+            (itemReport.recheckAttempts || []).forEach(function (a, idx) {
+                var when = a.at ? ' (' + escapeHtml(a.at) + ')' : '';
+                if (a.error) {
+                    rows.push('<tr class="outcome-error"><td colspan="6"><i>manual recheck attempt ' + (idx + 1) + when +
+                        ' failed: </i>' + escapeHtml(a.error) + '</td></tr>');
+                } else if (a.matched) {
+                    rows.push('<tr class="outcome-confirmed"><td colspan="6"><i>manual recheck ' + (idx + 1) + when +
+                        ': matches the baseline again after a manual correction at the panel - continued</i></td></tr>');
+                } else {
+                    rows.push('<tr class="outcome-unknown-collision"><td colspan="6"><i>manual recheck ' + (idx + 1) + when +
+                        ' - still different from baseline:</i>' + changesToListHtml(a.changes) + '</td></tr>');
+                }
+            });
             return rows;
         }
 
@@ -229,6 +249,7 @@
                 'th { background: #eee; font-family: sans-serif; }\n' +
                 'tr.outcome-confirmed, tr.outcome-no-effect { background: #eaffea; }\n' +
                 'tr.outcome-collision, tr.outcome-unknown-collision, tr.outcome-restore-mismatch, tr.outcome-error { background: #ffecec; }\n' +
+                'ul.writeLearnChangesList { margin: 0.3em 0; padding-left: 1.2em; }\n' +
                 '</style>\n</head>\n<body>\n' +
                 '<h1>idm-multitalent_002 write-learn test</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +

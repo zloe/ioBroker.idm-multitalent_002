@@ -752,8 +752,21 @@ class IdmMultitalent002 extends utils.Adapter {
                                 // (or pick continue/abort instead) - most likely cause is a scan
                                 // already in progress from a second, overlapping click.
                                 this.log.warn('write-learn: re-check of "' + p.item.label + '" failed: ' + String((e && e.message) || e));
+                                if (!p.itemReport.recheckAttempts) p.itemReport.recheckAttempts = [];
+                                p.itemReport.recheckAttempts.push({ at: new Date().toISOString(), error: String((e && e.message) || e) });
                                 return;
                             }
+                            // Recorded onto the SAME itemReport object runWriteLearnTest() already
+                            // pushed into its own report array BEFORE ever calling
+                            // onNeedsConfirmation (see lib/write-learn.js) - so this also ends up in
+                            // the final downloadable report, not just the live pause banner, which
+                            // used to be the only place a manual correction attempt showed up at
+                            // all. Klaus, 2026-12-12, after stopping a run: "im download war der
+                            // manuelle korrekturversuch und der re-scan nicht erwähnt".
+                            if (!p.itemReport.recheckAttempts) p.itemReport.recheckAttempts = [];
+                            p.itemReport.recheckAttempts.push({
+                                at: new Date().toISOString(), changes: stillDiffering, matched: stillDiffering.length === 0,
+                            });
                             if (stillDiffering.length === 0) {
                                 this.log.info('write-learn: "' + p.item.label + '" now matches its baseline again after the manual correction - continuing');
                                 this.writeLearnPaused = null;

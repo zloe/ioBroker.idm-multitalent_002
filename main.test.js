@@ -830,6 +830,8 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     await flush();
 
                     expect(decision, 'must still be pending - a mismatch must not resolve the pause').to.be.undefined;
+                    // itemReport is mutated in place (recheckAttempts appended - see below), so it
+                    // is the SAME object on both sides of this comparison either way.
                     expect(wlAdapter.writeLearnPaused, 'stays paused, now carrying what is still different').to.deep.equal(
                         { index: 0, total: 1, item, itemReport, recheckChanges: stillDiffering });
                     expect(wlAdapter.log.warn.calledWithMatch(
@@ -841,6 +843,65 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     await flush();
                     expect(decision).to.equal('continue');
                     expect(wlAdapter.writeLearnPaused).to.be.null;
+                });
+
+                it('records every "recheck" attempt onto itemReport.recheckAttempts, so it also ends up in the final downloadable report - not just the live pause banner', async () => {
+                    // Klaus, 2026-12-12, after stopping a run: "im download war der manuelle
+                    // korrekturversuch und der re-scan nicht erwähnt" - itemReport is the SAME
+                    // object runWriteLearnTest() already pushed into its own report array before
+                    // ever calling onNeedsConfirmation (see lib/write-learn.js), so mutating it
+                    // here is what makes a recheck attempt show up in the eventual report, too.
+                    let resolveRun;
+                    runWriteLearnTestStub.returns(new Promise((resolve) => { resolveRun = resolve; }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 72 };
+                    const itemReport = { item, outcome: 'unknown-collision', tests: [{ testValue: 256, outcome: 'unknown-collision', restored: false, changes: [] }] };
+                    const stillDiffering = [{ block: '07', label: 'Heizkreis-X.Unrelated', func: 99, beforeHex: '05', afterHex: '09', beforeValue: 5, afterValue: 9 }];
+                    const recheck = sinon.stub();
+                    recheck.onCall(0).resolves(stillDiffering); // first attempt: still different
+                    recheck.onCall(1).resolves([]); // second attempt: matches again
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport, recheck });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'recheck' } });
+                    await flush();
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb3', message: { action: 'recheck' } });
+                    await flush();
+
+                    expect(itemReport.recheckAttempts).to.have.lengthOf(2);
+                    expect(itemReport.recheckAttempts[0].matched).to.be.false;
+                    expect(itemReport.recheckAttempts[0].changes).to.deep.equal(stillDiffering);
+                    expect(itemReport.recheckAttempts[0].at).to.be.a('string');
+                    expect(itemReport.recheckAttempts[1].matched).to.be.true;
+                    expect(itemReport.recheckAttempts[1].changes).to.deep.equal([]);
+
+                    // ...and it is still there once the run itself finishes - itemReport is the
+                    // exact object the stubbed run "returns" below, same as a real run would.
+                    resolveRun([itemReport]);
+                    await flush();
+                    await confirmationPromise;
+                    expect(wlAdapter.writeLearnResult.report[0].recheckAttempts).to.have.lengthOf(2);
+                });
+
+                it('records a failed "recheck" attempt onto itemReport.recheckAttempts too, with its error, not just a log line', async () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                    const itemReport = { item, outcome: 'collision', tests: [{ testValue: 1, outcome: 'collision', restored: false, changes: [] }] };
+                    const recheck = sinon.stub().rejects(new Error('a scan is already running'));
+                    opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport, recheck });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'recheck' } });
+                    await flush();
+
+                    expect(itemReport.recheckAttempts).to.have.lengthOf(1);
+                    expect(itemReport.recheckAttempts[0].error).to.equal('a scan is already running');
+                    expect(itemReport.recheckAttempts[0].changes).to.be.undefined;
                 });
 
                 it('on "recheck", leaves the pause untouched and logs a warning if recheck() itself rejects', async () => {
