@@ -250,6 +250,21 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.11 (2026-12-12)
+* (zloe) added a new "Read-check" tab to the admin UI for cleanly collecting confirmed setting/
+  sensor values from the live hardware, ahead of a future write-learn run against them. For a
+  writable "setting": change it at the panel to any value of your choosing, enter that value, and
+  a single matching read-back confirms it. For a read-only "sensor"/status field: just enter what
+  the panel currently shows - since nobody deliberately set that value, it only counts as confirmed
+  once at least 2 DIFFERENT values have each matched. Confirmed fields move out of the "still to
+  confirm" table into their own "already confirmed" table below it. This never writes anything to
+  the heat pump, unlike the write test further down - safe to use even on a circuit you actually
+  rely on. Results can be filtered by name/type and downloaded as a report. Klaus, planning ahead
+  before his next write-learn session: "ich will mal von meiner FW so viele wie möglich settings
+  und sensor reads ganz sauber bekommen" / "wichtig ist, dass es übersichtlich einzugeben ist, die
+  Tabelle mit den noch zu bestätigenden werten oben, und alles was bestätigt ist wandert nach unten
+  in die 2. tabelle"
+
 ### 2.4.9 (2026-12-12)
 * (zloe) fixed a real bug Klaus' first live write-learn run turned up: a `testDelta` item whose
   CURRENT value already reads outside its own declared `min`/`max` (only possible when the

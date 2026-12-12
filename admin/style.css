@@ -113,3 +113,42 @@ label > i[title] {
 #writeLearnPausedAbort {
     margin-left: 0.5em;
 }
+
+/* Read-verify mode's two tables (index_m.html's renderReadVerifyTables()) - "still to confirm"
+   (also doubles as the field picker: type a value directly into a row and click its own Test
+   button) and "already confirmed", styled the same way as write-learn's own live table above so
+   every diagnostic tab on this page reads as one family. */
+#readVerifyPendingTable,
+#readVerifyDoneTable {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 0.5em;
+    margin-bottom: 1em;
+}
+#readVerifyPendingTable th,
+#readVerifyPendingTable td,
+#readVerifyDoneTable th,
+#readVerifyDoneTable td {
+    border: 1px solid #ccc;
+    padding: 4px 8px;
+    text-align: left;
+    font-family: monospace;
+    vertical-align: top;
+    font-size: 0.85em;
+}
+#readVerifyPendingTable th,
+#readVerifyDoneTable th {
+    background: #eee;
+    font-family: sans-serif;
+}
+#readVerifyDoneTable tr.outcome-confirmed,
+#readVerifyDoneTable tr.outcome-reviewed {
+    background: #eaffea;
+}
+/* A mismatch shown inline on a still-pending row (not yet a whole separate row of its own, unlike
+   write-learn's live table - this field simply stays "pending" until a matching value is entered,
+   so the mismatch is just extra context right where the input fields already are). */
+.rvMismatch {
+    color: #c62828;
+}
+

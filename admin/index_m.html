@@ -41,12 +41,13 @@
             onChange(false);
             // reinitialize all the Materialize labels on the page if you are dynamically adding inputs:
             if (M) M.updateTextFields();
-            // Wires up the "Settings"/"Data block scan"/"EXPERT MODE: write test" tabs (see the
-            // <ul class="tabs"> markup below) - without this, Materialize never turns that markup
-            // into an actual tab widget, and all three panels would just show stacked on top of
-            // each other instead.
+            // Wires up the "Settings"/"Data block scan"/"Read-check"/"EXPERT MODE: write test" tabs
+            // (see the <ul class="tabs"> markup below) - without this, Materialize never turns that
+            // markup into an actual tab widget, and all four panels would just show stacked on top
+            // of each other instead.
             if (M) M.Tabs.init(document.querySelectorAll('.tabs'));
             populateWriteLearnPresets();
+            loadReadVerifyFields();
         }
 
         // This will be called by the admin adapter when the user presses the save button
@@ -463,6 +464,199 @@
             downloadTextFile(filename, html);
         }
 
+        // ---- "Read-verify mode" (lib/read-verify.js / main.js's handleListReadVerifyFieldsMessage()
+        // etc.) - the safe, manual counterpart to write-learn mode above: instead of the adapter
+        // writing a test value itself (too risky for a circuit actually in use, which is exactly why
+        // write-learn's own presets stick to circuits Klaus doesn't use), Klaus changes a "setting"
+        // field HIMSELF at the physical panel (or just reads off a "sensor" field's current value
+        // there) and types it in here; the adapter reads the field back and confirms it matches.
+        // Klaus, 2026-12-12: "ich wähle aus der liste ein paar parameter die ich ändere, tippe die
+        // alten und neuen wert ein und tippe auf test, ... wenn ok wirds vermerkt und die parameter
+        // kommen in die tabelle mit den approved lesewerten" - a "setting" is confirmed the first
+        // time a deliberately-set value matches; a "sensor" only becomes reviewed once at least 2
+        // DIFFERENT observed values have each matched (his own rule: a single coincidental match,
+        // e.g. both reading 0, would prove far less for a value nobody deliberately set).
+
+        /** Last listReadVerifyFields() result - re-fetched after every test so the two tables below
+         * always reflect the adapter's own current bookkeeping, not just what this one browser tab
+         * has seen. */
+        var readVerifyFieldsCache = [];
+        /** Firmware version the last successful loadReadVerifyFields() reported - used only for the
+         * downloaded report's header. */
+        var readVerifyLastVersion = '';
+
+        function readVerifyStatusLabel(status) {
+            if (status === 'confirmed') return _('confirmed');
+            if (status === 'reviewed') return _('reviewed');
+            return _('pending');
+        }
+
+        // Redraws BOTH tables from readVerifyFieldsCache - "noch zu bestätigen" (top, doubles as the
+        // field picker: type a value directly into a row and click its own Test button) and "bereits
+        // bestätigt" (bottom) - every field moves from the first to the second the moment its status
+        // flips to confirmed/reviewed. Klaus: "die Tabelle mit den noch zu bestätigenden werten oben,
+        // und alles was bestätigt ist wandert nach unten in die 2. tabelle".
+        function renderReadVerifyTables() {
+            var filterText = ($('#readVerifyFilter').val() || '').toLowerCase();
+            var filterType = $('input[name="readVerifyTypeFilter"]:checked').val();
+            var pending = [];
+            var done = [];
+            readVerifyFieldsCache.forEach(function (f) {
+                if (f.status === 'confirmed' || f.status === 'reviewed') done.push(f); else pending.push(f);
+            });
+            var filteredPending = pending.filter(function (f) {
+                if (filterType === 'settings' && !f.writable) return false;
+                if (filterType === 'sensors' && f.writable) return false;
+                if (filterText && f.label.toLowerCase().indexOf(filterText) === -1) return false;
+                return true;
+            });
+
+            var $pendingBody = $('#readVerifyPendingTable tbody');
+            $pendingBody.empty();
+            filteredPending.forEach(function (f) {
+                var typeLabel = f.writable ? _('Setting') : _('Sensor');
+                var extra = '';
+                if (f.lastOutcome && !f.lastOutcome.matches) {
+                    extra += '<br><span class="rvMismatch">' + escapeHtml(_('Mismatch - entered') + ' ' + f.lastOutcome.enteredValue +
+                        ', ' + _('adapter reads') + ' ' + f.lastOutcome.decodedValue) + '</span>';
+                }
+                if (!f.writable && f.observationsCount > 0) {
+                    extra += '<br><span>' + escapeHtml(f.observationsCount + '/2 ' + _('distinct matching values so far')) + '</span>';
+                }
+                var prevInput = f.writable
+                    ? '<input type="text" class="rvPrevValue" style="width:70px" placeholder="' + escapeHtml(_('before')) + '">'
+                    : '';
+                var valuePlaceholder = f.writable ? _('after (set at the panel)') : _('current value (read at the panel)');
+                var $row = $('<tr>').attr('id', 'rvRow' + f.function).html(
+                    '<td>' + escapeHtml(f.label) + extra + '</td>' +
+                    '<td>' + escapeHtml(typeLabel) + '</td>' +
+                    '<td>' + prevInput + '</td>' +
+                    '<td><input type="text" class="rvValue" style="width:90px" placeholder="' + escapeHtml(valuePlaceholder) + '"></td>' +
+                    '<td><button class="btn-small waves-effect waves-light translate" type="button">' + escapeHtml(_('Test')) + '</button></td>'
+                );
+                $row.find('button').on('click', function () { testReadVerifyField(f); });
+                $pendingBody.append($row);
+            });
+
+            var $doneBody = $('#readVerifyDoneTable tbody');
+            $doneBody.empty();
+            done.slice().sort(function (a, b) { return a.label.localeCompare(b.label); }).forEach(function (f) {
+                var typeLabel = f.writable ? _('Setting') : _('Sensor');
+                var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
+                var when = f.lastOutcome ? f.lastOutcome.at : '';
+                $doneBody.append('<tr class="outcome-' + escapeHtml(f.status) + '">' +
+                    '<td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td>' +
+                    '<td>' + escapeHtml(readVerifyStatusLabel(f.status)) + '</td>' +
+                    '<td>' + escapeHtml(valueText) + '</td><td>' + escapeHtml(when) + '</td></tr>');
+            });
+
+            $('#readVerifyPendingCount').text(filteredPending.length + ' / ' + pending.length);
+            $('#readVerifyDoneCount').text(done.length);
+        }
+
+        // Fetches the current field list + bookkeeping from the adapter (see main.js's
+        // handleListReadVerifyFieldsMessage()) and redraws both tables. Called once from load()
+        // (harmless if not connected yet - just shows the "not connected" status text below) and
+        // again after every single test, plus from a manual "Refresh" button for after reconnecting.
+        async function loadReadVerifyFields() {
+            var res = await sendToAdapterPromise('listReadVerifyFields', {});
+            if (!res || res.error) {
+                $('#readVerifyStatus').text((res && res.error) || _('unknown error'));
+                return;
+            }
+            readVerifyFieldsCache = res.fields;
+            readVerifyLastVersion = res.version || '';
+            $('#readVerifyStatus').text('');
+            renderReadVerifyTables();
+        }
+
+        // Same two-round-trip pattern as startBlockScan()/startWriteLearnTest() (start, then poll -
+        // see startBlockScan()'s own comment for why) - a single field's test is just one quiet,
+        // single-block scan, but still goes through the adapter's own state machine like everything
+        // else here, so the same pattern applies.
+        async function testReadVerifyField(field) {
+            var $row = $('#rvRow' + field.function);
+            var enteredRaw = $row.find('.rvValue').val();
+            var enteredValue = parseFloat(enteredRaw);
+            if (enteredRaw === undefined || enteredRaw === '' || isNaN(enteredValue)) {
+                $('#readVerifyStatus').text(_('Please enter a numeric value first.'));
+                return;
+            }
+            var prevRaw = $row.find('.rvPrevValue').val();
+            var previousValue = (prevRaw !== undefined && prevRaw !== '' && !isNaN(parseFloat(prevRaw))) ? parseFloat(prevRaw) : null;
+
+            $row.find('button').prop('disabled', true);
+            $('#readVerifyStatus').text(_('Testing ') + field.label + '...');
+
+            var start = await sendToAdapterPromise('startReadVerifyTest', { function: field.function, enteredValue: enteredValue, previousValue: previousValue });
+            if (!start || start.error) {
+                $('#readVerifyStatus').text(_('Test failed: ') + ((start && start.error) || _('unknown error')));
+                $row.find('button').prop('disabled', false);
+                return;
+            }
+
+            var progress;
+            for (; ;) {
+                await delay(500);
+                progress = await sendToAdapterPromise('getReadVerifyTestProgress', {});
+                if (!progress || progress.error) {
+                    $('#readVerifyStatus').text(_('Test failed: ') + ((progress && progress.error) || _('unknown error')));
+                    await loadReadVerifyFields();
+                    return;
+                }
+                if (progress.running) continue;
+                break;
+            }
+
+            $('#readVerifyStatus').text(progress.matches
+                ? _('Match') + ': ' + field.label + ' = ' + progress.decodedValue + ' (' + readVerifyStatusLabel(progress.status) + ')'
+                : _('Mismatch') + ': ' + _('entered') + ' ' + enteredValue + ', ' + _('adapter reads') + ' ' + progress.decodedValue);
+            await loadReadVerifyFields(); // redraws both tables - this field may have just moved to "done"
+        }
+
+        // Builds a small, self-contained HTML report (no external resources), same spirit as
+        // buildWriteLearnReportHtml()/buildScanReportHtml() above - everything confirmed/reviewed so
+        // far, plus (for completeness) whatever is still pending.
+        function buildReadVerifyReportHtml(version, fields) {
+            function row(f) {
+                var typeLabel = f.writable ? 'Setting' : 'Sensor';
+                var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
+                var when = f.lastOutcome ? f.lastOutcome.at : '';
+                return '<tr class="outcome-' + escapeHtml(f.status) + '"><td>' + escapeHtml(f.label) + '</td>' +
+                    '<td>' + escapeHtml(typeLabel) + '</td><td>' + escapeHtml(f.function) + '</td>' +
+                    '<td>' + escapeHtml(f.status) + '</td><td>' + escapeHtml(valueText) + '</td><td>' + escapeHtml(when) + '</td></tr>';
+            }
+            var done = fields.filter(function (f) { return f.status === 'confirmed' || f.status === 'reviewed'; });
+            var pending = fields.filter(function (f) { return f.status === 'pending'; });
+            return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+                '<title>idm-multitalent_002 read-verify</title>\n' +
+                '<style>\n' +
+                'body { font-family: sans-serif; margin: 2em; }\n' +
+                'table { border-collapse: collapse; width: 100%; margin-bottom: 2em; }\n' +
+                'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; vertical-align: top; }\n' +
+                'th { background: #eee; font-family: sans-serif; }\n' +
+                'tr.outcome-confirmed, tr.outcome-reviewed { background: #eaffea; }\n' +
+                '</style>\n</head>\n<body>\n' +
+                '<h1>idm-multitalent_002 read-verify</h1>\n' +
+                '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
+                'Confirmed/reviewed: ' + done.length + ', still pending: ' + pending.length + '<br>\n' +
+                'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
+                '<h2>Confirmed / reviewed (' + done.length + ')</h2>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Type</th><th>Function</th><th>Status</th><th>Value</th><th>When</th></tr></thead>\n<tbody>\n' +
+                done.map(row).join('\n') + '\n</tbody>\n</table>\n' +
+                '<h2>Still pending (' + pending.length + ')</h2>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Type</th><th>Function</th><th>Status</th><th>Value</th><th>When</th></tr></thead>\n<tbody>\n' +
+                pending.map(row).join('\n') + '\n</tbody>\n</table>\n' +
+                '<p>Fold anything confirmed/reviewed here into the field\'s own definition (e.g. a new "verification" property) by hand for the next release.</p>\n' +
+                '</body>\n</html>\n';
+        }
+
+        function downloadReadVerifyReport() {
+            var html = buildReadVerifyReportHtml(readVerifyLastVersion, readVerifyFieldsCache);
+            var filename = 'idm-multitalent_002-read-verify-' + (readVerifyLastVersion || 'unknown') + '-' + Date.now() + '.html';
+            downloadTextFile(filename, html);
+        }
+
         // Starts the scan (session.scanDataBlocks() - see its own comment) as ONE continuously-paused
         // run covering the whole requested range, same as the very first version of this tool, then
         // polls getBlockScanProgress roughly once a second to show progress and find out when it's
@@ -537,21 +731,24 @@
             </div>
         </div>
 
-        <!-- Three tabs rather than one long scrolling page: "Settings" for the ordinary connection
+        <!-- Four tabs rather than one long scrolling page: "Settings" for the ordinary connection
         config (rarely touched once set up), "Data block scan (new firmware)" for investigating an
-        unsupported/incompletely-supported firmware, and "EXPERT MODE: write test" for write-learn
-        mode - split into its own tab (previously shared with the scan under one "Diagnostics" tab)
-        since it actually writes real test values to the connected heat pump, unlike the other two,
-        which are purely read-only. Each of these can grow a sizeable results table (see
-        writeLearnLiveTable) that wants the full page height to itself rather than competing with
-        the settings fields above it for room. M.Tabs.init() (see load() below) wires the
-        <ul class="tabs"> to these three panels by their id. -->
+        unsupported/incompletely-supported firmware, "Read-check (confirm values)" for read-verify
+        mode - confirming a field's definition by comparing it against a value Klaus set or read
+        himself at the physical panel, and "EXPERT MODE: write test" for write-learn mode - split
+        into its own tab since it actually writes real test values to the connected heat pump,
+        unlike the other three, which are purely read-only. Ordered by increasing risk/invasiveness:
+        view settings, read-only scan, read-only manual verification, then the one tool that writes
+        anything. Each of these can grow a sizeable results table that wants the full page height to
+        itself rather than competing with the settings fields above it for room. M.Tabs.init() (see
+        load() below) wires the <ul class="tabs"> to these four panels by their id. -->
         <div class="row">
             <div class="col s12">
                 <ul class="tabs">
-                    <li class="tab col s4"><a class="active translate" href="#tabSettings">Settings</a></li>
-                    <li class="tab col s4"><a class="translate" href="#tabDatablockScan">Data block scan (new firmware)</a></li>
-                    <li class="tab col s4"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
+                    <li class="tab col s3"><a class="active translate" href="#tabSettings">Settings</a></li>
+                    <li class="tab col s3"><a class="translate" href="#tabDatablockScan">Data block scan (new firmware)</a></li>
+                    <li class="tab col s3"><a class="translate" href="#tabReadVerify">Read-check (confirm values)</a></li>
+                    <li class="tab col s3"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
                 </ul>
             </div>
         </div>
@@ -609,6 +806,61 @@
                 </div>
                 <div class="col s12">
                     <span id="scanStatus"></span>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="tabReadVerify" class="col s12">
+
+            <div class="row">
+                <div class="col s12">
+                    <h6 class="translate">Read-check: confirm settings/sensor values</h6>
+                    <p class="translate">For a "setting" (writable field): change it at the physical panel to a value of your choosing, then enter that value here and click Test - a single matching read-back confirms it. For a "sensor"/status field (read-only): just enter what the panel currently shows - since nobody deliberately set that value, it only counts as confirmed once at least 2 DIFFERENT values have each matched. Each field moves to the "already confirmed" table below once that happens. This never writes anything to the heat pump - safe for fields on a circuit you actually use, unlike the write test below.</p>
+                </div>
+                <div class="col s12">
+                    <button id="readVerifyRefreshButton" class="btn-small waves-effect waves-light translate" type="button" onclick="loadReadVerifyFields()">Refresh</button>
+                    <button id="readVerifyDownloadButton" class="btn-small waves-effect waves-light translate" type="button" onclick="downloadReadVerifyReport()">Download report</button>
+                    <span id="readVerifyStatus"></span>
+                </div>
+                <div class="col s6 input-field">
+                    <input type="text" id="readVerifyFilter" oninput="renderReadVerifyTables()">
+                    <label for="readVerifyFilter" class="translate">Filter by field name</label>
+                </div>
+                <div class="col s6">
+                    <label><input class="with-gap" name="readVerifyTypeFilter" type="radio" value="all" checked onchange="renderReadVerifyTables()" /><span class="translate">All</span></label>
+                    <label><input class="with-gap" name="readVerifyTypeFilter" type="radio" value="settings" onchange="renderReadVerifyTables()" /><span class="translate">Settings only</span></label>
+                    <label><input class="with-gap" name="readVerifyTypeFilter" type="radio" value="sensors" onchange="renderReadVerifyTables()" /><span class="translate">Sensors only</span></label>
+                </div>
+                <div class="col s12">
+                    <h6><span class="translate">Still to confirm</span> (<span id="readVerifyPendingCount">0</span>)</h6>
+                    <table id="readVerifyPendingTable">
+                        <thead>
+                            <tr>
+                                <th class="translate">Field</th>
+                                <th class="translate">Type</th>
+                                <th class="translate">Before</th>
+                                <th class="translate">Value</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="col s12">
+                    <h6><span class="translate">Already confirmed</span> (<span id="readVerifyDoneCount">0</span>)</h6>
+                    <table id="readVerifyDoneTable">
+                        <thead>
+                            <tr>
+                                <th class="translate">Field</th>
+                                <th class="translate">Type</th>
+                                <th class="translate">Status</th>
+                                <th class="translate">Value</th>
+                                <th class="translate">When</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
                 </div>
             </div>
 

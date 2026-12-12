@@ -1017,6 +1017,221 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         });
     });
 
+    describe('onMessage (admin UI "read-verify mode" - see lib/read-verify.js)', () => {
+        let rvAdapter, rvSession, listFieldsStub, readFieldStub;
+        const FIELD_SETTING = { label: 'Foo.Bar', block: 'A', function: 17, writable: true, length: 2, factor: 1, min: 0, max: 100 };
+        const FIELD_SENSOR = { label: 'Foo.Baz', block: 'B', function: 99, writable: false, length: 1, factor: 1 };
+
+        beforeEach(async () => {
+            FakeIdmSession.instances = [];
+            listFieldsStub = sinon.stub().returns([FIELD_SETTING, FIELD_SENSOR]);
+            readFieldStub = sinon.stub();
+
+            const createAdapter = proxyquire('./main.js', {
+                '@iobroker/adapter-core': { Adapter: FakeAdapterBase, '@noCallThru': true },
+                './lib/idm-session': { IdmSession: FakeIdmSession, '@noCallThru': true },
+                './lib/read-verify': { listFields: listFieldsStub, readField: readFieldStub, '@noCallThru': true },
+            });
+            rvAdapter = createAdapter({
+                config: { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90 },
+            });
+            clock.runMicrotasks();
+            await flush();
+            rvSession = FakeIdmSession.instances[0];
+            rvAdapter.idmControlVersion = 'idm701100'; // pretend a known firmware is already connected
+        });
+
+        describe('listReadVerifyFields', () => {
+            it('replies with an error if no known firmware is connected yet, without ever listing fields', () => {
+                rvAdapter.idmControlVersion = undefined;
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb1' });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'listReadVerifyFields', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
+                expect(listFieldsStub.called).to.be.false;
+            });
+
+            it('reports every field as pending, with 0 observations, before any test has ever run', () => {
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb1' });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'listReadVerifyFields', sinon.match({
+                    version: 'idm701100',
+                    fields: [
+                        sinon.match({ label: 'Foo.Bar', writable: true, status: 'pending', observationsCount: 0, lastOutcome: null }),
+                        sinon.match({ label: 'Foo.Baz', writable: false, status: 'pending', observationsCount: 0, lastOutcome: null }),
+                    ],
+                }), 'cb1')).to.be.true;
+            });
+
+            it('reflects a field\'s current status/observations once a test has updated it', async () => {
+                readFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok' });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb2' });
+                const call = rvAdapter.sendTo.getCalls().find((c) => c.args[3] === 'cb2');
+                const fields = call.args[2].fields;
+                const bar = fields.find((f) => f.label === 'Foo.Bar');
+                expect(bar.status).to.equal('confirmed');
+                expect(bar.observationsCount).to.equal(0);
+            });
+        });
+
+        describe('startReadVerifyTest', () => {
+            it('replies with an error if no known firmware is connected yet', () => {
+                rvAdapter.idmControlVersion = undefined;
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects a test if a data block scan or write-learn test is already in progress', () => {
+                rvSession.blockScan = { index: 1, blockIds: ['00'] };
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+                expect(readFieldStub.called).to.be.false;
+            });
+
+            it('rejects an unknown function id', () => {
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 999, enteredValue: 50 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/unknown function/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects a non-numeric enteredValue', () => {
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 'not a number' } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/enteredValue/) }), 'cb1')).to.be.true;
+            });
+
+            it('replies with { started: true } right away, without waiting for the scan', () => {
+                readFieldStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', { started: true }, 'cb1')).to.be.true;
+            });
+
+            it('rejects starting a second test while one is already running', () => {
+                readFieldStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb2')).to.be.true;
+                expect(readFieldStub.calledOnce).to.be.true;
+            });
+
+            describe('a "setting" (writable) field - one matching value is enough to confirm it', () => {
+                it('marks it confirmed the first time the decoded value matches what was entered', async () => {
+                    readFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50, previousValue: 40 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        running: false, done: true, function: 17, matches: true, decodedValue: 50, status: 'confirmed',
+                    }), 'cb2')).to.be.true;
+                });
+
+                it('does NOT confirm it when the decoded value does not match what was entered', async () => {
+                    readFieldStub.resolves({ value: 51, raw: 51, rawHex: '3300', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        matches: false, decodedValue: 51, status: 'pending',
+                    }), 'cb2')).to.be.true;
+                });
+
+                it('tolerates float noise from the field\'s own factor instead of demanding exact equality', async () => {
+                    readFieldStub.resolves({ value: 21.500000000000004, raw: 215, rawHex: 'D700', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 21.5 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({ matches: true, status: 'confirmed' }), 'cb2')).to.be.true;
+                });
+            });
+
+            describe('a "sensor" (read-only) field - needs 2 DIFFERENT matching values before it counts', () => {
+                it('stays pending after just one matching observation', async () => {
+                    readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        matches: true, status: 'pending', observationsCount: 1,
+                    }), 'cb2')).to.be.true;
+                });
+
+                it('becomes reviewed once 2 DIFFERENT values have each matched', async () => {
+                    readFieldStub.onCall(0).resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
+                    await flush();
+
+                    readFieldStub.onCall(1).resolves({ value: 15, raw: 15, rawHex: '0F', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 15 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb3' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        matches: true, status: 'reviewed', observationsCount: 2,
+                    }), 'cb3')).to.be.true;
+                });
+
+                it('does not count the SAME value entered twice as 2 distinct observations', async () => {
+                    readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
+                    await flush();
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb3' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        status: 'pending', observationsCount: 1,
+                    }), 'cb3')).to.be.true;
+                });
+            });
+
+            it('reports an error (not a thrown/unhandled rejection) if the scan itself did not come back "ok"', async () => {
+                readFieldStub.resolves({ value: null, raw: null, rawHex: null, scanOutcome: 'timeout' });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/timeout/) }), 'cb2')).to.be.true;
+            });
+
+            it('reports an error (not a thrown/unhandled rejection) if readField() itself rejects', async () => {
+                readFieldStub.rejects(new Error('not connected to the heat pump control'));
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/not connected/) }), 'cb2')).to.be.true;
+            });
+
+            it('clears readVerifyRunning even on error, so a crashed test never permanently blocks starting another one', async () => {
+                readFieldStub.rejects(new Error('boom'));
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+
+                readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', { started: true }, 'cb2')).to.be.true;
+            });
+        });
+
+        describe('getReadVerifyTestProgress', () => {
+            it('replies with an error if no read-verify test has ever been started', () => {
+                rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb1' });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'getReadVerifyTestProgress', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+            });
+
+            it('reports { running: true } while the scan is still going', () => {
+                readFieldStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', { running: true }, 'cb2')).to.be.true;
+            });
+        });
+    });
+
     describe('custom data blocks directory', () => {
         let tmpDir, customAdapter, customSession;
 

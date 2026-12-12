@@ -15,6 +15,7 @@ const idm_u = require('./lib/idm-utils');
 const { IdmSession } = require('./lib/idm-session');
 const { runWriteLearnTest } = require('./lib/write-learn');
 const { buildPreset, listPresets } = require('./lib/write-learn-presets');
+const readVerify = require('./lib/read-verify');
 
 /**
  * Renders a WriteLearnTestResult's (or restore's) `changes` array as one compact, plain-text log
@@ -118,6 +119,30 @@ class IdmMultitalent002 extends utils.Adapter {
         // the pause for sure. null whenever writeLearnPaused is null.
         /** @type {((decision: 'continue' | 'abort' | 'recheck') => void) | null} */
         this.writeLearnConfirmResolve = null;
+        // "Read-verify mode" (lib/read-verify.js) - Klaus, 2026-12-12: rather than write-learn's own
+        // automatic test writes (too risky for a circuit actually in use), he wants to change a
+        // setting HIMSELF at the physical panel (or just read off a sensor's current value there)
+        // and have the adapter confirm it reads back the same thing. Per-field bookkeeping across
+        // however many tests a session runs, keyed by function id (the one thing that actually
+        // identifies a field - see lib/read-verify.js's own ReadVerifyField typedef): a "setting"
+        // (writable field) is 'confirmed' the first time a deliberately-set value matches; a
+        // "sensor" (read-only field) only becomes 'reviewed' once at least 2 DIFFERENT observed
+        // values have each matched, since a single coincidental match (e.g. both still reading 0)
+        // would prove far less for a value nobody deliberately set. Deliberately NOT persisted
+        // across adapter restarts (same as write-learn's own report) - a session's results are
+        // downloaded as a report, same pattern as write-learn, and folded into the shipped firmware
+        // JSON definition by hand afterwards (see the "volatile" flag's own 2.4.9 addition for the
+        // precedent). Reset only by adapter restart - deliberately NOT cleared by a single test, so
+        // a whole evening's worth of panel visits all accumulate into the one running report.
+        /** @type {Record<number, { status: 'pending'|'confirmed'|'reviewed', observations: Array<{value: number, at: string}>, lastOutcome: { matches: boolean, enteredValue: number, previousValue: number|null, decodedValue: number|null, at: string } | null }>} */
+        this.readVerifyState = {};
+        // Same role as this.blockScanResult / writeLearnRunning: true while one single-field test
+        // (handleStartReadVerifyTestMessage()) is in flight, so a second one can't be started
+        // concurrently and handleGetReadVerifyTestProgressMessage() knows whether to report
+        // "still running" or the finished result.
+        this.readVerifyRunning = false;
+        /** @type {{ done: true, function: number, label: string, matches: boolean, decodedValue: number|null, rawHex: string|null, scanOutcome: string, status: string, observationsCount: number } | { done: true, error: string } | null} */
+        this.readVerifyTestResult = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -533,6 +558,18 @@ class IdmMultitalent002 extends utils.Adapter {
             this.handleContinueWriteLearnTestMessage(obj);
             return;
         }
+        if (obj.command === 'listReadVerifyFields') {
+            this.handleListReadVerifyFieldsMessage(obj);
+            return;
+        }
+        if (obj.command === 'startReadVerifyTest') {
+            this.handleStartReadVerifyTestMessage(obj);
+            return;
+        }
+        if (obj.command === 'getReadVerifyTestProgress') {
+            this.handleGetReadVerifyTestProgressMessage(obj);
+            return;
+        }
         if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
     }
 
@@ -884,6 +921,146 @@ class IdmMultitalent002 extends utils.Adapter {
         const decision = message.action === 'abort' ? 'abort' : message.action === 'recheck' ? 'recheck' : 'continue';
         this.writeLearnConfirmResolve(decision);
         if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
+    }
+
+    /**
+     * Replies with every field read-verify mode (lib/read-verify.js) can test for the connected
+     * firmware, each merged with this.readVerifyState's own bookkeeping so far (status 'pending'
+     * with no observations for a field never tested this session). The admin page uses this to
+     * draw its two tables - "still to confirm" (pending) and "already confirmed" (confirmed/
+     * reviewed) - see admin/index_m.html's renderReadVerifyTables().
+     * @param {ioBroker.Message} obj
+     */
+    handleListReadVerifyFieldsMessage(obj) {
+        if (!this.session || !this.idmControlVersion) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
+            return;
+        }
+        const fields = readVerify.listFields(this.idm, this.idmControlVersion).map((field) => {
+            const state = this.readVerifyState[field.function] || { status: 'pending', observations: [], lastOutcome: null };
+            return Object.assign({}, field, {
+                status: state.status,
+                observationsCount: state.observations.length,
+                lastOutcome: state.lastOutcome,
+            });
+        });
+        if (obj.callback) this.sendTo(obj.from, obj.command, { fields, version: this.idmControlVersion }, obj.callback);
+    }
+
+    /**
+     * Starts one read-verify test (see lib/read-verify.js) for a single field: `obj.message` is
+     * `{ function, enteredValue, previousValue? }` - `enteredValue` is what the person says is
+     * actually set at the physical panel right now (the value they just set, for a writable
+     * "setting" field, or simply what they currently read there, for a read-only "sensor" field);
+     * `previousValue` is purely informational (shown in the report, never compared against
+     * anything - the adapter has no way to independently confirm what used to be there).
+     *
+     * Same two-round-trip pattern as handleStartBlockScanMessage()/handleStartWriteLearnTestMessage()
+     * (see handleStartBlockScanMessage()'s own comment for why) - replies with `{ started: true }`
+     * right away; the admin page then polls getReadVerifyTestProgress. Unlike those two, a single
+     * field's test is just ONE quiet, single-block scanDataBlocks() call - scanDataBlocks() itself
+     * already pauses and resumes normal polling around it (see its own comment), so there is no
+     * separate "active" flag to set here the way write-learn mode needs one for its own, much
+     * longer-lived run.
+     * @param {ioBroker.Message} obj
+     */
+    handleStartReadVerifyTestMessage(obj) {
+        if (!this.session || !this.idmControlVersion) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
+            return;
+        }
+        const session = this.session;
+        if (session.blockScan || this.writeLearnRunning || this.readVerifyRunning) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan, write-learn test or read-verify test is already in progress' }, obj.callback);
+            return;
+        }
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const functionId = Number(message.function);
+        const enteredValue = Number(message.enteredValue);
+        const previousValue = message.previousValue === undefined || message.previousValue === null || message.previousValue === ''
+            ? null : Number(message.previousValue);
+        if (!Number.isFinite(functionId)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
+            return;
+        }
+        if (!Number.isFinite(enteredValue)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"enteredValue" must be a number' }, obj.callback);
+            return;
+        }
+        const field = readVerify.listFields(this.idm, this.idmControlVersion).find((f) => f.function === functionId);
+        if (!field) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown function id ' + functionId + ' for firmware ' + this.idmControlVersion }, obj.callback);
+            return;
+        }
+
+        this.log.info('read-verify test requested from the admin UI: "' + field.label + '" (function ' + functionId +
+            '), entered value ' + enteredValue + (previousValue !== null ? ' (was ' + previousValue + ')' : ''));
+
+        this.readVerifyRunning = true;
+        this.readVerifyTestResult = null;
+        readVerify.readField(session, this.idm, this.idmControlVersion, field).then((result) => {
+            if (result.scanOutcome !== 'ok') {
+                this.readVerifyTestResult = { done: true, error: 'could not read block ' + field.block + ' (' + result.scanOutcome + ')' };
+                return;
+            }
+            // A field's own real-world unit (its factor) decides what "the same value" means - e.g.
+            // a factor of 0.1 makes 21.5 and 21.500000000000004 (float noise from raw*factor) the
+            // same reading, exactly as much as it makes 21.5 and 21.6 genuinely different ones.
+            const tolerance = Math.max(Math.abs(field.factor) / 2, 1e-9);
+            const matches = result.value !== null && Math.abs(result.value - enteredValue) <= tolerance;
+            const entry = this.readVerifyState[field.function] || (this.readVerifyState[field.function] = { status: 'pending', observations: [], lastOutcome: null });
+            const at = new Date().toISOString();
+            entry.lastOutcome = { matches, enteredValue, previousValue, decodedValue: result.value, at };
+            if (matches) {
+                if (field.writable) {
+                    // A "setting" field: Klaus deliberately set this exact value at the panel just
+                    // now - one matching read-back is as good a confirmation as write-learn mode's
+                    // own write-then-read-back round trip, just done by hand instead of by the
+                    // adapter itself.
+                    entry.status = 'confirmed';
+                } else {
+                    // A "sensor"/status field: nobody set this value on purpose, so a single match
+                    // could just as easily be coincidence (e.g. both happen to read 0 right now) -
+                    // only count it once at least 2 DIFFERENT values have each been confirmed this
+                    // way. Klaus, 2026-12-12: "da approven wir erst, wenn wir mindestens 2
+                    // verschiedene werte verglichen haben".
+                    const alreadyHaveThisValue = entry.observations.some((o) => Math.abs(o.value - enteredValue) <= tolerance);
+                    if (!alreadyHaveThisValue) entry.observations.push({ value: enteredValue, at });
+                    if (entry.observations.length >= 2) entry.status = 'reviewed';
+                }
+            }
+            this.readVerifyTestResult = {
+                done: true, function: field.function, label: field.label, matches,
+                decodedValue: result.value, rawHex: result.rawHex, scanOutcome: result.scanOutcome,
+                status: entry.status, observationsCount: entry.observations.length,
+            };
+        }).catch((e) => {
+            this.readVerifyTestResult = { done: true, error: String((e && e.message) || e) };
+        }).finally(() => {
+            this.readVerifyRunning = false;
+        });
+
+        if (obj.callback) this.sendTo(obj.from, obj.command, { started: true }, obj.callback);
+    }
+
+    /**
+     * Replies with how a test started via handleStartReadVerifyTestMessage() is doing - same shape
+     * convention as handleGetBlockScanProgressMessage()/handleGetWriteLearnProgressMessage():
+     * `{ running: true }` while still going, otherwise whatever this.readVerifyTestResult ended up
+     * holding (left alone for a later poll after it's already been reported, same as the others -
+     * cleared again by the next handleStartReadVerifyTestMessage()).
+     * @param {ioBroker.Message} obj
+     */
+    handleGetReadVerifyTestProgressMessage(obj) {
+        if (this.readVerifyRunning) {
+            this.sendTo(obj.from, obj.command, { running: true }, obj.callback);
+            return;
+        }
+        if (this.readVerifyTestResult) {
+            this.sendTo(obj.from, obj.command, Object.assign({ running: false }, this.readVerifyTestResult), obj.callback);
+            return;
+        }
+        this.sendTo(obj.from, obj.command, { error: 'no read-verify test has been started' }, obj.callback);
     }
 
 }
