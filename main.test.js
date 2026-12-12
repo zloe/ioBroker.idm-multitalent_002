@@ -34,6 +34,10 @@ class FakeIdmSession {
     start() { this.started = true; }
     stop() { this.stopped = true; }
     enqueueWrite(message) { this.enqueued.push(message); }
+    /** @type {sinon.SinonStub} stands in for IdmSession#request_data() - asserted on to confirm
+     * normal polling is kicked back into motion once a write-learn run ends (see main.js's
+     * handleStartWriteLearnTestMessage() finally-block comment for why this is needed at all). */
+    request_data = sinon.stub();
     /** @type {((blockIds: string[]) => Promise<any>) | undefined} set per-test via sinon.stub() */
     scanDataBlocks;
     /** @type {{ index: number, blockIds: string[] } | null} mirrors the real IdmSession field a
@@ -606,10 +610,17 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     { started: true, total: 1, items: [{ label: 'A', function: 1 }] }, 'cb1')).to.be.true;
                 expect(wlSession.writeLearnActive, 'should be set as soon as the run starts, not only once it finishes').to.be.true;
 
+                expect(wlSession.request_data.called, 'must not resume polling before the run has actually ended').to.be.false;
                 resolveRun([{ item: { label: 'A' }, outcome: 'ok', tests: [] }]);
                 await flush();
                 expect(wlSession.writeLearnActive, 'must be cleared again once the run resolves').to.be.false;
                 expect(wlAdapter.writeLearnRunning).to.be.false;
+                // Klaus, 2026-12-12: "nach dem stoppen des write tests liest der adapter nichts
+                // mehr" - request_data() silently refuses to do anything (or reschedule itself)
+                // while writeLearnActive is true, so nothing would ever resume normal polling
+                // once a run ends unless this calls it explicitly, exactly like advanceBlockScan()
+                // already does for a plain block scan.
+                expect(wlSession.request_data.calledOnce, 'must resume normal polling once the run ends').to.be.true;
             });
 
             it('clears session.writeLearnActive and writeLearnRunning even if the run itself rejects', async () => {
@@ -623,6 +634,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
 
                 expect(wlSession.writeLearnActive, 'a crashed run must not permanently wedge every future write').to.be.false;
                 expect(wlAdapter.writeLearnRunning, 'a crashed run must not permanently block starting another one').to.be.false;
+                expect(wlSession.request_data.calledOnce, 'a crashed run must not leave the adapter reading nothing forever either').to.be.true;
             });
 
             it('logs which field is being tested now, at info level, every time onProgress fires', () => {
@@ -770,6 +782,10 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     resolveRun([itemReport]);
                     await flush();
                     expect(wlAdapter.writeLearnResult.aborted).to.be.true;
+                    // Aborting is one of the ways a run "ends" too - polling must resume here just
+                    // the same as on a normal finish or a crash (see the other two finally-block
+                    // tests above for the full story behind this assertion).
+                    expect(wlSession.request_data.calledOnce, 'must resume normal polling after an abort too').to.be.true;
                 });
 
                 it('treats anything other than "abort" as "continue" (same as leaving action out)', async () => {

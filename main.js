@@ -810,6 +810,19 @@ class IdmMultitalent002 extends utils.Adapter {
             session.writeLearnActive = false;
             this.writeLearnPaused = null;
             this.writeLearnConfirmResolve = null;
+            // Resume normal sensor/settings polling right away instead of waiting for it to pick
+            // itself back up - exactly the call advanceBlockScan()'s finish branch makes for a
+            // plain block scan (see its own comment), needed here for the same reason: request_data()
+            // returns immediately without rescheduling itself whenever it's called while
+            // writeLearnActive is still true (see lib/idm-session.js), which is exactly what
+            // happens to whatever normal poll was already scheduled from before this run started -
+            // its timer fires mid-run, hits that early return, and never reschedules. So once this
+            // run ends (however it ends - finished, aborted, or crashed) nothing would ever call
+            // request_data() again, and the adapter would sit there reading nothing at all until
+            // its next reconnect. Klaus, 2026-12-12, after stopping a run: "nach dem stoppen des
+            // write tests liest der adapter nichts mehr" - the log showed "sensor: 0 sweeps;
+            // settings: 0 sweeps" for three consecutive 10-minute windows after the abort.
+            session.request_data();
         });
 
         // `items` (just label/function, not the whole WriteLearnItem - the admin page has no use
