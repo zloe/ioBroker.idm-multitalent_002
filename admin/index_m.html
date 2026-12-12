@@ -41,9 +41,10 @@
             onChange(false);
             // reinitialize all the Materialize labels on the page if you are dynamically adding inputs:
             if (M) M.updateTextFields();
-            // Wires up the "Settings"/"Diagnostics" tabs (see the <ul class="tabs"> markup below) -
-            // without this, Materialize never turns that markup into an actual tab widget, and both
-            // panels would just show stacked on top of each other instead.
+            // Wires up the "Settings"/"Data block scan"/"EXPERT MODE: write test" tabs (see the
+            // <ul class="tabs"> markup below) - without this, Materialize never turns that markup
+            // into an actual tab widget, and all three panels would just show stacked on top of
+            // each other instead.
             if (M) M.Tabs.init(document.querySelectorAll('.tabs'));
             populateWriteLearnPresets();
         }
@@ -473,17 +474,21 @@
             </div>
         </div>
 
-        <!-- Two tabs rather than one long scrolling page: "Settings" for the ordinary connection
-        config (rarely touched once set up), "Diagnostics" for Scan data blocks / Write-learn mode
-        - both of which can grow a sizeable results table (see writeLearnLiveTable) that wants the
-        full page height to itself rather than competing with the settings fields above it for
-        room. M.Tabs.init() (see load() below) wires the <ul class="tabs"> to these two panels by
-        their id. -->
+        <!-- Three tabs rather than one long scrolling page: "Settings" for the ordinary connection
+        config (rarely touched once set up), "Data block scan (new firmware)" for investigating an
+        unsupported/incompletely-supported firmware, and "EXPERT MODE: write test" for write-learn
+        mode - split into its own tab (previously shared with the scan under one "Diagnostics" tab)
+        since it actually writes real test values to the connected heat pump, unlike the other two,
+        which are purely read-only. Each of these can grow a sizeable results table (see
+        writeLearnLiveTable) that wants the full page height to itself rather than competing with
+        the settings fields above it for room. M.Tabs.init() (see load() below) wires the
+        <ul class="tabs"> to these three panels by their id. -->
         <div class="row">
             <div class="col s12">
                 <ul class="tabs">
-                    <li class="tab col s6"><a class="active translate" href="#tabSettings">Settings</a></li>
-                    <li class="tab col s6"><a class="translate" href="#tabDiagnostics">Diagnostics</a></li>
+                    <li class="tab col s4"><a class="active translate" href="#tabSettings">Settings</a></li>
+                    <li class="tab col s4"><a class="translate" href="#tabDatablockScan">Data block scan (new firmware)</a></li>
+                    <li class="tab col s4"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
                 </ul>
             </div>
         </div>
@@ -521,7 +526,7 @@
 
         </div>
 
-        <div id="tabDiagnostics" class="col s12">
+        <div id="tabDatablockScan" class="col s12">
 
             <div class="row">
                 <div class="col s12">
@@ -544,6 +549,10 @@
                 </div>
             </div>
 
+        </div>
+
+        <div id="tabWriteLearn" class="col s12">
+
             <div class="row">
                 <div class="col s12">
                     <h6 class="translate">Write-learn mode (experimental)</h6>
@@ -565,7 +574,7 @@
                     <span id="writeLearnStatus"></span>
                 </div>
                 <div id="writeLearnPausedBanner" class="col s12" style="display:none">
-                    <p class="translate"><b>Write-learn paused - this field needs attention:</b></p>
+                    <p><b class="translate">Write-learn paused - this field needs attention:</b></p>
                     <p><b class="writeLearnPausedField"></b></p>
                     <p class="writeLearnPausedReason"></p>
                     <p class="writeLearnPausedCount"></p>

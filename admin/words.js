@@ -19,17 +19,29 @@ systemDictionary = {
         'pl': 'Ustawienia',
         'zh-cn': '设置'
     },
-    'Diagnostics': {
-        'en': 'Diagnostics',
-        'de': 'Diagnose',
-        'ru': 'Диагностика',
-        'pt': 'Diagnóstico',
-        'nl': 'Diagnose',
-        'fr': 'Diagnostic',
-        'it': 'Diagnostica',
-        'es': 'Diagnóstico',
-        'pl': 'Diagnostyka',
-        'zh-cn': '诊断'
+    'Data block scan (new firmware)': {
+        'en': 'Data block scan (new firmware)',
+        'de': 'Datenblock-Scan (neue Firmware)',
+        'ru': 'Сканирование блоков данных (новая прошивка)',
+        'pt': 'Varredura de blocos de dados (novo firmware)',
+        'nl': 'Datablokscan (nieuwe firmware)',
+        'fr': 'Analyse des blocs de données (nouveau firmware)',
+        'it': 'Scansione blocchi dati (nuovo firmware)',
+        'es': 'Exploración de bloques de datos (firmware nuevo)',
+        'pl': 'Skanowanie bloków danych (nowy firmware)',
+        'zh-cn': '数据块扫描(新固件)'
+    },
+    'EXPERT MODE: write test': {
+        'en': 'EXPERT MODE: write test',
+        'de': 'EXPERTENMODUS: Schreibtest',
+        'ru': 'РЕЖИМ ЭКСПЕРТА: тест записи',
+        'pt': 'MODO ESPECIALISTA: teste de escrita',
+        'nl': 'EXPERTMODUS: schrijftest',
+        'fr': 'MODE EXPERT : test d\'écriture',
+        'it': 'MODALITÀ ESPERTO: test di scrittura',
+        'es': 'MODO EXPERTO: prueba de escritura',
+        'pl': 'TRYB EKSPERTA: test zapisu',
+        'zh-cn': '专家模式:写入测试'
     },
     'TCP Server IP': {
         'en': 'TCP Server IP',
