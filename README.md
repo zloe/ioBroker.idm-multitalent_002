@@ -66,9 +66,10 @@ id underneath was accidentally left pointing at the previous firmware's register
 file-consistency check can catch that; only actually writing to the real register and observing
 what changes can.
 
-That is what **write-learn mode** does, available in the admin UI's "Diagnostics" tab, right below
-"Scan data blocks" (both moved into their own tab, separate from the ordinary connection settings,
-so the results tables either one can produce have the full page to themselves):
+That is what **write-learn mode** does, available in the admin UI's own **"EXPERT MODE: write
+test"** tab - split out from "Scan data blocks" (now its own "Data block scan (new firmware)" tab)
+specifically because this one actually writes real values to the connected heat pump, where the
+other two tabs ("Settings", "Data block scan") are purely read-only:
 
 before testing anything, it first scans every known data block once to see which ones actually
 respond on the connected firmware - non-responding blocks are then skipped on every re-read for the
@@ -249,6 +250,14 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.8 (2026-12-12)
+* (zloe) split the admin UI's former "Diagnostics" tab into two: "Data block scan (new firmware)"
+  (purely read-only, for investigating an unsupported firmware) and its own **"EXPERT MODE: write
+  test"** tab for write-learn mode - requested by Klaus so the one tool that actually writes real
+  test values to the connected heat pump is clearly set apart from the two purely read-only ones
+  ("Settings", "Data block scan"), rather than sharing a tab with another diagnostic that never
+  writes anything. Nothing about either tool's own behavior changed, only where it's shown
+
 ### 2.4.6 (2026-12-12)
 * (zloe) write-learn mode now scans every known data block once, right at the start of a run, to see
   which ones actually respond on the connected firmware - the rest of the run then only ever
