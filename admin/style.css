@@ -58,7 +58,7 @@ label > i[title] {
     background: #eaffea;
 }
 #writeLearnLiveTable tr.outcome-collision,
-#writeLearnLiveTable tr.outcome-ambiguous,
+#writeLearnLiveTable tr.outcome-unknown-collision,
 #writeLearnLiveTable tr.outcome-restore-mismatch,
 #writeLearnLiveTable tr.outcome-error {
     background: #ffecec;
@@ -87,7 +87,24 @@ label > i[title] {
     font-family: monospace;
 }
 #writeLearnPausedBanner .writeLearnPausedReason {
-    white-space: pre-wrap;
+    margin: 0.3em 0;
+}
+/* The list of changed byte ranges inside the paused banner (changesToListHtml() in
+   index_m.html) - a real <ul> instead of one long semicolon-joined line (see that function's own
+   comment: Klaus, 2026-12-12, "die Anzeige beim Re-Scan nach manueller Korrektur ist sehr
+   unübersichtlich"). Capped height with its own scrollbar so a long list (easily a dozen-plus
+   entries on a live, running heat pump - unrelated sensor/status drift shows up right alongside
+   whatever was actually corrected) can't push the actual decision buttons below the fold. */
+#writeLearnPausedBanner .writeLearnChangesList {
+    margin: 0.3em 0 0.3em 1.2em;
+    padding: 0;
+    font-family: monospace;
+    font-size: 0.85em;
+    max-height: 240px;
+    overflow-y: auto;
+}
+#writeLearnPausedBanner .writeLearnChangesList li {
+    margin: 0.15em 0;
 }
 #writeLearnPausedBanner .writeLearnPausedCount {
     color: #666;

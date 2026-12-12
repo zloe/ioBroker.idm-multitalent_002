@@ -147,16 +147,37 @@
         // for (the preset is built from its own live definition), and the exact confirmation text
         // "iDM" - checked again server-side, this input is not the actual safety gate.
 
+        // Formats ONE changed byte range as an HTML fragment - shared by changesToHtml() (table
+        // cells, <br>-joined) and changesToListHtml() (the paused-for-confirmation banner, a real
+        // <ul> - see that function's own comment for why it needs one).
+        function changeToHtml(c) {
+            var funcPart = (c.func !== null && c.func !== undefined) ? ' [func=' + c.func + ']' : '';
+            var valuePart = (c.beforeValue !== null && c.afterValue !== null) ? ' (' + c.beforeValue + ' &rarr; ' + c.afterValue + ')' : '';
+            return escapeHtml(c.block) + ' ' + escapeHtml(c.label) + funcPart + ': ' +
+                escapeHtml(c.beforeHex || '') + ' &rarr; ' + escapeHtml(c.afterHex || '') + valuePart;
+        }
+
         // Builds a small, self-contained HTML report (no external resources), same spirit as
         // buildScanReportHtml() above.
         function changesToHtml(changes) {
             if (!changes || !changes.length) return '(none)';
-            return changes.map(function (c) {
-                var funcPart = (c.func !== null && c.func !== undefined) ? ' [func=' + c.func + ']' : '';
-                var valuePart = (c.beforeValue !== null && c.afterValue !== null) ? ' (' + c.beforeValue + ' -&gt; ' + c.afterValue + ')' : '';
-                return escapeHtml(c.block) + ' ' + escapeHtml(c.label) + funcPart + ': ' +
-                    escapeHtml(c.beforeHex || '') + ' -&gt; ' + escapeHtml(c.afterHex || '') + valuePart;
-            }).join('<br>\n');
+            return changes.map(changeToHtml).join('<br>\n');
+        }
+
+        // Same information as changesToHtml(), but as a real <ul> - one changed byte range per
+        // bullet, instead of one long <br>-joined paragraph. Used for the paused-for-confirmation
+        // banner (renderWriteLearnPausedBanner() below), where the list is often long: unrelated
+        // sensor/status drift on a live, running heat pump routinely shows up alongside whatever
+        // was actually corrected (see the 2.4.9 "volatile" fix - this is the same phenomenon for
+        // fields not yet marked that way). Klaus, 2026-12-12, after a re-check following a manual
+        // correction at the panel came back with 14 separate changes, squashed into one semicolon-
+        // joined run-on sentence: "die Anzeige beim Re-Scan nach manueller Korrektur ist sehr
+        // unübersichtlich".
+        function changesToListHtml(changes) {
+            if (!changes || !changes.length) return '(none)';
+            return '<ul class="writeLearnChangesList">' + changes.map(function (c) {
+                return '<li>' + changeToHtml(c) + '</li>';
+            }).join('') + '</ul>';
         }
 
         // Builds the <tr> row(s) for one item's itemReport - shared between the final downloadable
@@ -273,20 +294,26 @@
             // against the item's own baseline, which is what the person needs to see after they've
             // just tried a manual correction at the panel; the original itemReport's test outcome
             // below it is now stale at that point and would be misleading to show instead.
+            // Built as HTML (changesToListHtml() escapes every dynamic piece itself, same as
+            // changesToHtml() always has) and rendered via .html() below, NOT .text() - the old
+            // code built a <br>-joined, HTML-escaped string, squashed it to one semicolon-joined
+            // line, and then inserted THAT via .text(), which left the "&gt;" entities showing up
+            // completely literally on screen instead of being rendered as ">" - part of what Klaus
+            // meant by "sehr unübersichtlich".
             if (paused.recheckChanges) {
-                reason = _('Still different after your correction') + ': ' +
-                    (paused.recheckChanges.length ? changesToHtml(paused.recheckChanges).replace(/<br>/g, '; ') : '');
+                reason = escapeHtml(_('Still different after your correction') + ':') +
+                    (paused.recheckChanges.length ? changesToListHtml(paused.recheckChanges) : '');
             } else if (paused.itemReport.outcome === 'error') {
-                reason = paused.itemReport.error;
+                reason = escapeHtml(paused.itemReport.error || '');
             } else {
                 var badTest = paused.itemReport.tests.filter(function (t) {
                     return t.outcome !== 'confirmed' && t.outcome !== 'no-effect';
                 }).pop();
-                reason = badTest ? (_('Outcome') + ': ' + badTest.outcome +
-                    (badTest.changes && badTest.changes.length ? ' - ' + changesToHtml(badTest.changes).replace(/<br>/g, '; ') : '')) : '';
+                reason = badTest ? (escapeHtml(_('Outcome') + ': ' + badTest.outcome) +
+                    (badTest.changes && badTest.changes.length ? changesToListHtml(badTest.changes) : '')) : '';
             }
             $banner.find('.writeLearnPausedField').text('"' + paused.item.label + '" (function ' + paused.item.function + ')');
-            $banner.find('.writeLearnPausedReason').text(reason);
+            $banner.find('.writeLearnPausedReason').html(reason);
             $banner.find('.writeLearnPausedCount').text(_('Field ') + (paused.index + 1) + '/' + paused.total + ' - ' +
                 (paused.total - paused.index - 1) + ' ' + _('field(s) not tested yet'));
             // Recheck is a pure re-scan against the item's own baseline (see write-learn.js's
@@ -591,7 +618,7 @@
                 <div id="writeLearnPausedBanner" class="col s12" style="display:none">
                     <p><b class="translate">Write-learn paused - this field needs attention:</b></p>
                     <p><b class="writeLearnPausedField"></b></p>
-                    <p class="writeLearnPausedReason"></p>
+                    <div class="writeLearnPausedReason"></div>
                     <p class="writeLearnPausedCount"></p>
                     <button id="writeLearnPausedRecheck" class="btn waves-effect waves-light translate" type="button"
                         onclick="continueWriteLearnTestChoice('recheck')">I corrected it at the panel - check again</button>
