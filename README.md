@@ -250,6 +250,27 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.12 (2026-12-12)
+* (zloe) reworked the "Read-check" tab's whole verification method, after Klaus worked through the
+  actual test scenarios in detail: each field now shows its live current value straight from the
+  adapter's own last poll, no scan needed - an immediate heads-up if it's already off before you
+  even start. For a writable "setting" there is now an explicit "capture baseline" step: a full
+  scan of every firmware data block taken right before you go change the value at the physical
+  panel (optionally compared against what the panel itself shows beforehand). After changing the
+  value, "test" takes a second full scan; if the entered value doesn't show up where expected, the
+  adapter automatically searches the baseline/after diff for a changed field that does carry it -
+  first within the field's own data block, then, only if nothing turned up there, across every
+  other block. A match, several candidates, or none at all are shown; a field is also flagged for a
+  look if its baseline didn't agree with the panel to begin with, even when the test itself later
+  matches. Fields needing a closer look land in their own "to investigate" table. The pending table
+  also gained an "ignore" action to set a field aside (with an "ignored" note in the confirmed
+  table) and an "unignore" to bring it back. As always, nothing here ever writes to the heat pump.
+  Klaus, working out the scenarios step by step: "man müsste ja einen aktuellen scan machen bevor
+  man werte umstellt, und dann einen neuen scan und die daten vergleichen" / "zuerst im block
+  checken und wenn nix gefunden dann in anderen ... und in der 1. tabelle die möglichkeit nach
+  'ignore' -> ab in tabelle 2 mit hinweis ignored und dort die möglichkeit den wieder 'unignore' zu
+  machen"
+
 ### 2.4.11 (2026-12-12)
 * (zloe) added a new "Read-check" tab to the admin UI for cleanly collecting confirmed setting/
   sensor values from the live hardware, ahead of a future write-learn run against them. For a

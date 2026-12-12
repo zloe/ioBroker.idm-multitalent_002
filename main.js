@@ -124,25 +124,50 @@ class IdmMultitalent002 extends utils.Adapter {
         // setting HIMSELF at the physical panel (or just read off a sensor's current value there)
         // and have the adapter confirm it reads back the same thing. Per-field bookkeeping across
         // however many tests a session runs, keyed by function id (the one thing that actually
-        // identifies a field - see lib/read-verify.js's own ReadVerifyField typedef): a "setting"
-        // (writable field) is 'confirmed' the first time a deliberately-set value matches; a
-        // "sensor" (read-only field) only becomes 'reviewed' once at least 2 DIFFERENT observed
-        // values have each matched, since a single coincidental match (e.g. both still reading 0)
-        // would prove far less for a value nobody deliberately set. Deliberately NOT persisted
-        // across adapter restarts (same as write-learn's own report) - a session's results are
-        // downloaded as a report, same pattern as write-learn, and folded into the shipped firmware
-        // JSON definition by hand afterwards (see the "volatile" flag's own 2.4.9 addition for the
-        // precedent). Reset only by adapter restart - deliberately NOT cleared by a single test, so
-        // a whole evening's worth of panel visits all accumulate into the one running report.
-        /** @type {Record<number, { status: 'pending'|'confirmed'|'reviewed', observations: Array<{value: number, at: string}>, lastOutcome: { matches: boolean, enteredValue: number, previousValue: number|null, decodedValue: number|null, at: string } | null }>} */
+        // identifies a field - see lib/read-verify.js's own ReadVerifyField typedef):
+        //   - 'pending'     - not yet confirmed (or reset back to this - see resetReadVerifyField)
+        //   - 'confirmed'   - a "setting" (writable field): one deliberately-set value matched
+        //   - 'reviewed'    - a "sensor" (read-only field): at least 2 DIFFERENT observed values have
+        //                     each matched - a single coincidental match (e.g. both still reading 0)
+        //                     would prove far less for a value nobody deliberately set
+        //   - 'investigate' - a "setting" test's decoded value did NOT match what was entered, AND a
+        //                     baseline snapshot was available to diff against (see baselineSnapshot
+        //                     below) - `investigation` holds what the diff search turned up
+        //   - 'ignored'     - Klaus explicitly chose to skip this field for now (see
+        //                     handleIgnoreReadVerifyFieldMessage/handleUnignoreReadVerifyFieldMessage)
+        // Deliberately NOT persisted across adapter restarts (same as write-learn's own report) - a
+        // session's results are downloaded as a report, same pattern as write-learn, and folded into
+        // the shipped firmware JSON definition by hand afterwards (see the "volatile" flag's own
+        // 2.4.9 addition for the precedent). Reset only by adapter restart - deliberately NOT cleared
+        // by a single test, so a whole evening's worth of panel visits all accumulate into one report.
+        /** @type {Record<number, {
+         *   status: 'pending'|'confirmed'|'reviewed'|'investigate'|'ignored',
+         *   observations: Array<{value: number, at: string}>,
+         *   lastOutcome: { matches: boolean, enteredValue: number, decodedValue: number|null, at: string } | null,
+         *   baselineSnapshot: Object<string,string> | null,
+         *   baselineSummary: { value: number|null, panelValue: number|null, matchesPanel: boolean|null, at: string } | null,
+         *   investigation: { outcome: 'found'|'ambiguous'|'not-found'|'baseline-mismatch', searchedElsewhere: boolean, candidates: Array<object>, at: string } | null,
+         *   ignoredAt: string | null,
+         * }>} */
         this.readVerifyState = {};
         // Same role as this.blockScanResult / writeLearnRunning: true while one single-field test
-        // (handleStartReadVerifyTestMessage()) is in flight, so a second one can't be started
-        // concurrently and handleGetReadVerifyTestProgressMessage() knows whether to report
-        // "still running" or the finished result.
+        // (handleStartReadVerifyTestMessage()) is in flight, so a second one (or a baseline capture -
+        // see readVerifyBaselineRunning below) can't be started concurrently, and
+        // handleGetReadVerifyTestProgressMessage() knows whether to report "still running" or the
+        // finished result.
         this.readVerifyRunning = false;
-        /** @type {{ done: true, function: number, label: string, matches: boolean, decodedValue: number|null, rawHex: string|null, scanOutcome: string, status: string, observationsCount: number } | { done: true, error: string } | null} */
+        /** @type {{ done: true, function: number, label: string, matches: boolean, decodedValue: number|null, rawHex: string|null, scanOutcome: string, status: string, observationsCount: number, investigation: object|null } | { done: true, error: string } | null} */
         this.readVerifyTestResult = null;
+        // Same two-round-trip pattern, but for capturing a "baseline" snapshot (see
+        // lib/read-verify.js's captureBaseline()) right before Klaus goes to change a setting at the
+        // physical panel - deliberately a SEPARATE running flag/result slot from the test itself
+        // (rather than reusing readVerifyRunning/readVerifyTestResult for both), since a baseline
+        // capture and a test are conceptually different operations even though only one of any kind
+        // of read-verify/block-scan/write-learn operation can ever be in flight against the
+        // connected control at once (see the shared busy check in both start handlers).
+        this.readVerifyBaselineRunning = false;
+        /** @type {{ done: true, function: number, label: string, value: number|null, matchesPanel: boolean|null, at: string } | { done: true, error: string } | null} */
+        this.readVerifyBaselineResult = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -562,8 +587,28 @@ class IdmMultitalent002 extends utils.Adapter {
             this.handleListReadVerifyFieldsMessage(obj);
             return;
         }
+        if (obj.command === 'startReadVerifyBaseline') {
+            this.handleStartReadVerifyBaselineMessage(obj);
+            return;
+        }
+        if (obj.command === 'getReadVerifyBaselineProgress') {
+            this.handleGetReadVerifyBaselineProgressMessage(obj);
+            return;
+        }
         if (obj.command === 'startReadVerifyTest') {
             this.handleStartReadVerifyTestMessage(obj);
+            return;
+        }
+        if (obj.command === 'ignoreReadVerifyField') {
+            this.handleIgnoreReadVerifyFieldMessage(obj);
+            return;
+        }
+        if (obj.command === 'unignoreReadVerifyField') {
+            this.handleUnignoreReadVerifyFieldMessage(obj);
+            return;
+        }
+        if (obj.command === 'resetReadVerifyField') {
+            this.handleResetReadVerifyFieldMessage(obj);
             return;
         }
         if (obj.command === 'getReadVerifyTestProgress') {
@@ -923,45 +968,174 @@ class IdmMultitalent002 extends utils.Adapter {
         if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
     }
 
+    /** Gets (or creates, with all-default bookkeeping) this.readVerifyState's entry for a function
+     * id - every read-verify handler below goes through this rather than inlining the default
+     * shape, so that shape only needs to be right in one place. */
+    getOrCreateReadVerifyEntry(functionId) {
+        return this.readVerifyState[functionId] || (this.readVerifyState[functionId] = {
+            status: 'pending', observations: [], lastOutcome: null,
+            baselineSnapshot: null, baselineSummary: null, investigation: null, ignoredAt: null,
+        });
+    }
+
     /**
      * Replies with every field read-verify mode (lib/read-verify.js) can test for the connected
      * firmware, each merged with this.readVerifyState's own bookkeeping so far (status 'pending'
-     * with no observations for a field never tested this session). The admin page uses this to
-     * draw its two tables - "still to confirm" (pending) and "already confirmed" (confirmed/
-     * reviewed) - see admin/index_m.html's renderReadVerifyTables().
+     * with no observations for a field never tested this session), plus its CURRENT value straight
+     * from the adapter's own last-known state (no scan - this is whatever normal polling already put
+     * there, so it can be a little stale, but it costs nothing and Klaus wanted it shown without
+     * having to type anything in himself: "wäre es nicht gut den aktuellen wert aus dem adapter
+     * direkt anzuzeigen"). The admin page uses this to draw its three tables - "still to confirm"
+     * (pending), "already confirmed" (confirmed/reviewed/ignored) and "needs a look" (investigate) -
+     * see admin/index_m.html's renderReadVerifyTables().
      * @param {ioBroker.Message} obj
      */
-    handleListReadVerifyFieldsMessage(obj) {
+    async handleListReadVerifyFieldsMessage(obj) {
         if (!this.session || !this.idmControlVersion) {
             if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
             return;
         }
-        const fields = readVerify.listFields(this.idm, this.idmControlVersion).map((field) => {
-            const state = this.readVerifyState[field.function] || { status: 'pending', observations: [], lastOutcome: null };
-            return Object.assign({}, field, {
-                status: state.status,
-                observationsCount: state.observations.length,
-                lastOutcome: state.lastOutcome,
-            });
+        try {
+            const allFields = readVerify.listFields(this.idm, this.idmControlVersion);
+            const fields = await Promise.all(allFields.map(async (field) => {
+                const state = this.getOrCreateReadVerifyEntry(field.function);
+                /** @type {ioBroker.StateValue} */
+                let currentValue = null;
+                /** @type {string|null} */
+                let currentValueAt = null;
+                try {
+                    const liveState = await this.getStateAsync(field.label);
+                    if (liveState) {
+                        currentValue = liveState.val;
+                        currentValueAt = liveState.ts ? new Date(liveState.ts).toISOString() : null;
+                    }
+                } catch {
+                    // Best-effort only - a missing/unreadable state must never break the whole list.
+                }
+                return Object.assign({}, field, {
+                    status: state.status,
+                    observationsCount: state.observations.length,
+                    lastOutcome: state.lastOutcome,
+                    currentValue, currentValueAt,
+                    baseline: state.baselineSummary,
+                    investigation: state.investigation,
+                    ignoredAt: state.ignoredAt,
+                });
+            }));
+            if (obj.callback) this.sendTo(obj.from, obj.command, { fields, version: this.idmControlVersion }, obj.callback);
+        } catch (e) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: String((e && e.message) || e) }, obj.callback);
+        }
+    }
+
+    /** True while ANY read-verify/block-scan/write-learn operation already owns the connection - the
+     * shared busy check every start handler below (and handleStartBlockScanMessage/
+     * handleStartWriteLearnTestMessage) uses before kicking off another one. */
+    anyScanOrTestInProgress() {
+        return !!(this.session && this.session.blockScan) || this.writeLearnRunning ||
+            this.readVerifyRunning || this.readVerifyBaselineRunning;
+    }
+
+    /**
+     * Starts a "baseline" capture (see lib/read-verify.js's captureBaseline()) for a writable
+     * "setting" field, right before Klaus goes to change it at the physical panel: `obj.message` is
+     * `{ function, panelValue? }` - `panelValue`, if given, is what the panel shows RIGHT NOW before
+     * any change, compared against the freshly-scanned decoded value, so a pre-existing mismatch
+     * (Klaus' own "aktueller wert stimmt nicht überein" scenario) is caught immediately rather than
+     * only discovered after the fact.
+     *
+     * Same two-round-trip pattern as the other scan/test starters - replies with `{ started: true }`
+     * right away; the admin page then polls getReadVerifyBaselineProgress.
+     * @param {ioBroker.Message} obj
+     */
+    handleStartReadVerifyBaselineMessage(obj) {
+        if (!this.session || !this.idmControlVersion) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
+            return;
+        }
+        if (this.anyScanOrTestInProgress()) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan, write-learn test or read-verify operation is already in progress' }, obj.callback);
+            return;
+        }
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const functionId = Number(message.function);
+        const panelValue = message.panelValue === undefined || message.panelValue === null || message.panelValue === ''
+            ? null : Number(message.panelValue);
+        if (!Number.isFinite(functionId)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
+            return;
+        }
+        const field = readVerify.listFields(this.idm, this.idmControlVersion).find((f) => f.function === functionId);
+        if (!field) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown function id ' + functionId + ' for firmware ' + this.idmControlVersion }, obj.callback);
+            return;
+        }
+        if (!field.writable) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a baseline is only needed for a writable "setting" field, not a sensor' }, obj.callback);
+            return;
+        }
+
+        this.log.info('read-verify baseline requested from the admin UI: "' + field.label + '" (function ' + functionId + ')' +
+            (panelValue !== null ? ', panel currently shows ' + panelValue : ''));
+
+        const session = this.session;
+        this.readVerifyBaselineRunning = true;
+        this.readVerifyBaselineResult = null;
+        readVerify.captureBaseline(session, this.idm, this.idmControlVersion, field).then((result) => {
+            if (result.scanOutcome !== 'ok') {
+                this.readVerifyBaselineResult = { done: true, error: 'could not read block ' + field.block + ' (' + result.scanOutcome + ')' };
+                return;
+            }
+            const tolerance = Math.max(Math.abs(field.factor) / 2, 1e-9);
+            const matchesPanel = panelValue === null || result.value === null ? null : Math.abs(result.value - panelValue) <= tolerance;
+            const at = new Date().toISOString();
+            const entry = this.getOrCreateReadVerifyEntry(field.function);
+            entry.baselineSnapshot = result.snapshot;
+            entry.baselineSummary = { value: result.value, panelValue, matchesPanel, at };
+            // A fresh baseline makes any earlier investigation stale - if this field had been parked
+            // in "needs a look" from a previous attempt, a new baseline means Klaus is trying again.
+            entry.investigation = null;
+            if (entry.status === 'investigate') entry.status = 'pending';
+            this.readVerifyBaselineResult = { done: true, function: field.function, label: field.label, value: result.value, matchesPanel, at };
+        }).catch((e) => {
+            this.readVerifyBaselineResult = { done: true, error: String((e && e.message) || e) };
+        }).finally(() => {
+            this.readVerifyBaselineRunning = false;
         });
-        if (obj.callback) this.sendTo(obj.from, obj.command, { fields, version: this.idmControlVersion }, obj.callback);
+
+        if (obj.callback) this.sendTo(obj.from, obj.command, { started: true }, obj.callback);
+    }
+
+    /** Replies with how a baseline capture started via handleStartReadVerifyBaselineMessage() is
+     * doing - same shape convention as the other progress handlers. */
+    handleGetReadVerifyBaselineProgressMessage(obj) {
+        if (this.readVerifyBaselineRunning) {
+            this.sendTo(obj.from, obj.command, { running: true }, obj.callback);
+            return;
+        }
+        if (this.readVerifyBaselineResult) {
+            this.sendTo(obj.from, obj.command, Object.assign({ running: false }, this.readVerifyBaselineResult), obj.callback);
+            return;
+        }
+        this.sendTo(obj.from, obj.command, { error: 'no read-verify baseline capture has been started' }, obj.callback);
     }
 
     /**
      * Starts one read-verify test (see lib/read-verify.js) for a single field: `obj.message` is
-     * `{ function, enteredValue, previousValue? }` - `enteredValue` is what the person says is
-     * actually set at the physical panel right now (the value they just set, for a writable
-     * "setting" field, or simply what they currently read there, for a read-only "sensor" field);
-     * `previousValue` is purely informational (shown in the report, never compared against
-     * anything - the adapter has no way to independently confirm what used to be there).
+     * `{ function, enteredValue }` - what the person says is actually set at the physical panel right
+     * now (the value they just set, for a writable "setting" field, or simply what they currently
+     * read there, for a read-only "sensor" field).
+     *
+     * For a "setting" field whose decoded value does NOT match `enteredValue`, and for which a
+     * baseline was captured earlier (handleStartReadVerifyBaselineMessage()), this also searches for
+     * where the expected change actually landed (see lib/read-verify.js's testField() for the
+     * block-then-everywhere-else search order Klaus asked for) and parks the field in 'investigate'
+     * instead of leaving it 'pending' with nothing more to go on. Without a baseline, a mismatch is
+     * just a plain mismatch, exactly like the original, simpler version of this check.
      *
      * Same two-round-trip pattern as handleStartBlockScanMessage()/handleStartWriteLearnTestMessage()
      * (see handleStartBlockScanMessage()'s own comment for why) - replies with `{ started: true }`
-     * right away; the admin page then polls getReadVerifyTestProgress. Unlike those two, a single
-     * field's test is just ONE quiet, single-block scanDataBlocks() call - scanDataBlocks() itself
-     * already pauses and resumes normal polling around it (see its own comment), so there is no
-     * separate "active" flag to set here the way write-learn mode needs one for its own, much
-     * longer-lived run.
+     * right away; the admin page then polls getReadVerifyTestProgress.
      * @param {ioBroker.Message} obj
      */
     handleStartReadVerifyTestMessage(obj) {
@@ -969,16 +1143,13 @@ class IdmMultitalent002 extends utils.Adapter {
             if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'adapter is not connected to a known firmware yet' }, obj.callback);
             return;
         }
-        const session = this.session;
-        if (session.blockScan || this.writeLearnRunning || this.readVerifyRunning) {
-            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan, write-learn test or read-verify test is already in progress' }, obj.callback);
+        if (this.anyScanOrTestInProgress()) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'a data block scan, write-learn test or read-verify operation is already in progress' }, obj.callback);
             return;
         }
         const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
         const functionId = Number(message.function);
         const enteredValue = Number(message.enteredValue);
-        const previousValue = message.previousValue === undefined || message.previousValue === null || message.previousValue === ''
-            ? null : Number(message.previousValue);
         if (!Number.isFinite(functionId)) {
             if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
             return;
@@ -994,45 +1165,62 @@ class IdmMultitalent002 extends utils.Adapter {
         }
 
         this.log.info('read-verify test requested from the admin UI: "' + field.label + '" (function ' + functionId +
-            '), entered value ' + enteredValue + (previousValue !== null ? ' (was ' + previousValue + ')' : ''));
+            '), entered value ' + enteredValue);
 
+        const session = this.session;
+        const entry = this.getOrCreateReadVerifyEntry(field.function);
         this.readVerifyRunning = true;
         this.readVerifyTestResult = null;
-        readVerify.readField(session, this.idm, this.idmControlVersion, field).then((result) => {
+        readVerify.testField(session, this.idm, this.idmControlVersion, field, {
+            enteredValue, baselineSnapshot: entry.baselineSnapshot,
+        }).then((result) => {
             if (result.scanOutcome !== 'ok') {
                 this.readVerifyTestResult = { done: true, error: 'could not read block ' + field.block + ' (' + result.scanOutcome + ')' };
                 return;
             }
-            // A field's own real-world unit (its factor) decides what "the same value" means - e.g.
-            // a factor of 0.1 makes 21.5 and 21.500000000000004 (float noise from raw*factor) the
-            // same reading, exactly as much as it makes 21.5 and 21.6 genuinely different ones.
-            const tolerance = Math.max(Math.abs(field.factor) / 2, 1e-9);
-            const matches = result.value !== null && Math.abs(result.value - enteredValue) <= tolerance;
-            const entry = this.readVerifyState[field.function] || (this.readVerifyState[field.function] = { status: 'pending', observations: [], lastOutcome: null });
             const at = new Date().toISOString();
-            entry.lastOutcome = { matches, enteredValue, previousValue, decodedValue: result.value, at };
-            if (matches) {
+            entry.lastOutcome = { matches: result.matches, enteredValue, decodedValue: result.value, at };
+            if (result.matches) {
                 if (field.writable) {
                     // A "setting" field: Klaus deliberately set this exact value at the panel just
                     // now - one matching read-back is as good a confirmation as write-learn mode's
                     // own write-then-read-back round trip, just done by hand instead of by the
-                    // adapter itself.
-                    entry.status = 'confirmed';
+                    // adapter itself. UNLESS the baseline captured just before the change already
+                    // disagreed with what the panel showed back then - that's still suspicious even
+                    // though the final value happens to be right (could be a coincidence/wrong field
+                    // that only looks correct by chance), so it goes to 'investigate' for a look
+                    // instead of being auto-confirmed.
+                    if (entry.baselineSummary && entry.baselineSummary.matchesPanel === false) {
+                        entry.status = 'investigate';
+                        entry.investigation = { outcome: 'baseline-mismatch', searchedElsewhere: false, candidates: [], at };
+                    } else {
+                        entry.status = 'confirmed';
+                        entry.investigation = null;
+                    }
                 } else {
                     // A "sensor"/status field: nobody set this value on purpose, so a single match
                     // could just as easily be coincidence (e.g. both happen to read 0 right now) -
                     // only count it once at least 2 DIFFERENT values have each been confirmed this
                     // way. Klaus, 2026-12-12: "da approven wir erst, wenn wir mindestens 2
                     // verschiedene werte verglichen haben".
+                    const tolerance = Math.max(Math.abs(field.factor) / 2, 1e-9);
                     const alreadyHaveThisValue = entry.observations.some((o) => Math.abs(o.value - enteredValue) <= tolerance);
                     if (!alreadyHaveThisValue) entry.observations.push({ value: enteredValue, at });
                     if (entry.observations.length >= 2) entry.status = 'reviewed';
                 }
+            } else if (result.investigation) {
+                // A baseline was available and the diff search ran (see testField()) - whatever it
+                // found (or didn't) goes to the admin UI's "needs a look" table for Klaus to work
+                // through, rather than leaving the field simply 'pending' with nothing more to try.
+                entry.status = 'investigate';
+                entry.investigation = Object.assign({}, result.investigation, { at });
             }
+            // else: a plain mismatch with no baseline to diff against - stays 'pending', same as the
+            // original, simpler version of this check; lastOutcome above already records it.
             this.readVerifyTestResult = {
-                done: true, function: field.function, label: field.label, matches,
+                done: true, function: field.function, label: field.label, matches: result.matches,
                 decodedValue: result.value, rawHex: result.rawHex, scanOutcome: result.scanOutcome,
-                status: entry.status, observationsCount: entry.observations.length,
+                status: entry.status, observationsCount: entry.observations.length, investigation: entry.investigation,
             };
         }).catch((e) => {
             this.readVerifyTestResult = { done: true, error: String((e && e.message) || e) };
@@ -1061,6 +1249,75 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         this.sendTo(obj.from, obj.command, { error: 'no read-verify test has been started' }, obj.callback);
+    }
+
+    /**
+     * Klaus, 2026-12-12: lets a field in the "still to confirm" table be set aside for now without
+     * losing track of it - it moves down into the "already confirmed" table with an explicit
+     * "ignored" note, and handleUnignoreReadVerifyFieldMessage() below brings it back. Purely local
+     * bookkeeping - no scan, no connection needed. `obj.message` is `{ function }`.
+     * @param {ioBroker.Message} obj
+     */
+    handleIgnoreReadVerifyFieldMessage(obj) {
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const functionId = Number(message.function);
+        if (!Number.isFinite(functionId)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
+            return;
+        }
+        const entry = this.getOrCreateReadVerifyEntry(functionId);
+        if (entry.status !== 'pending') {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'only a still-pending field can be ignored (this one is "' + entry.status + '")' }, obj.callback);
+            return;
+        }
+        entry.status = 'ignored';
+        entry.ignoredAt = new Date().toISOString();
+        if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
+    }
+
+    /** Undoes handleIgnoreReadVerifyFieldMessage() - moves the field back up into "still to confirm".
+     * `obj.message` is `{ function }`.
+     * @param {ioBroker.Message} obj
+     */
+    handleUnignoreReadVerifyFieldMessage(obj) {
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const functionId = Number(message.function);
+        if (!Number.isFinite(functionId)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
+            return;
+        }
+        const entry = this.readVerifyState[functionId];
+        if (!entry || entry.status !== 'ignored') {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'this field is not currently ignored' }, obj.callback);
+            return;
+        }
+        entry.status = 'pending';
+        entry.ignoredAt = null;
+        if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
+    }
+
+    /** Clears a field's "needs a look" state (baseline, investigation result) so Klaus can start a
+     * clean baseline/test cycle over for it, moving it back up into "still to confirm". `obj.message`
+     * is `{ function }`.
+     * @param {ioBroker.Message} obj
+     */
+    handleResetReadVerifyFieldMessage(obj) {
+        const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
+        const functionId = Number(message.function);
+        if (!Number.isFinite(functionId)) {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: '"function" must be a number' }, obj.callback);
+            return;
+        }
+        const entry = this.readVerifyState[functionId];
+        if (!entry || entry.status !== 'investigate') {
+            if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'this field is not currently under investigation' }, obj.callback);
+            return;
+        }
+        entry.status = 'pending';
+        entry.baselineSnapshot = null;
+        entry.baselineSummary = null;
+        entry.investigation = null;
+        if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
     }
 
 }

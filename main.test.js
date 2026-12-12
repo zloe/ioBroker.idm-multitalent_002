@@ -1018,19 +1018,23 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
     });
 
     describe('onMessage (admin UI "read-verify mode" - see lib/read-verify.js)', () => {
-        let rvAdapter, rvSession, listFieldsStub, readFieldStub;
+        let rvAdapter, rvSession, listFieldsStub, captureBaselineStub, testFieldStub;
         const FIELD_SETTING = { label: 'Foo.Bar', block: 'A', function: 17, writable: true, length: 2, factor: 1, min: 0, max: 100 };
         const FIELD_SENSOR = { label: 'Foo.Baz', block: 'B', function: 99, writable: false, length: 1, factor: 1 };
 
         beforeEach(async () => {
             FakeIdmSession.instances = [];
             listFieldsStub = sinon.stub().returns([FIELD_SETTING, FIELD_SENSOR]);
-            readFieldStub = sinon.stub();
+            captureBaselineStub = sinon.stub();
+            testFieldStub = sinon.stub();
 
             const createAdapter = proxyquire('./main.js', {
                 '@iobroker/adapter-core': { Adapter: FakeAdapterBase, '@noCallThru': true },
                 './lib/idm-session': { IdmSession: FakeIdmSession, '@noCallThru': true },
-                './lib/read-verify': { listFields: listFieldsStub, readField: readFieldStub, '@noCallThru': true },
+                './lib/read-verify': {
+                    listFields: listFieldsStub, captureBaseline: captureBaselineStub, testField: testFieldStub,
+                    '@noCallThru': true,
+                },
             });
             rvAdapter = createAdapter({
                 config: { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90 },
@@ -1042,35 +1046,169 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         });
 
         describe('listReadVerifyFields', () => {
-            it('replies with an error if no known firmware is connected yet, without ever listing fields', () => {
+            it('replies with an error if no known firmware is connected yet, without ever listing fields', async () => {
                 rvAdapter.idmControlVersion = undefined;
                 rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb1' });
+                await flush();
                 expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'listReadVerifyFields', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
                 expect(listFieldsStub.called).to.be.false;
             });
 
-            it('reports every field as pending, with 0 observations, before any test has ever run', () => {
+            it('reports every field as pending, with 0 observations, before any test has ever run', async () => {
                 rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb1' });
+                await flush();
                 expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'listReadVerifyFields', sinon.match({
                     version: 'idm701100',
                     fields: [
-                        sinon.match({ label: 'Foo.Bar', writable: true, status: 'pending', observationsCount: 0, lastOutcome: null }),
-                        sinon.match({ label: 'Foo.Baz', writable: false, status: 'pending', observationsCount: 0, lastOutcome: null }),
+                        sinon.match({ label: 'Foo.Bar', writable: true, status: 'pending', observationsCount: 0, lastOutcome: null, currentValue: null }),
+                        sinon.match({ label: 'Foo.Baz', writable: false, status: 'pending', observationsCount: 0, lastOutcome: null, currentValue: null }),
                     ],
                 }), 'cb1')).to.be.true;
             });
 
+            it('reports each field\'s CURRENT value straight from the adapter\'s own last-known state, no scan involved', async () => {
+                await rvAdapter.setStateAsync('Foo.Bar', { val: 42, ack: true });
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb1' });
+                await flush();
+                const call = rvAdapter.sendTo.getCalls().find((c) => c.args[3] === 'cb1');
+                const bar = call.args[2].fields.find((f) => f.label === 'Foo.Bar');
+                expect(bar.currentValue).to.equal(42);
+                expect(listFieldsStub.called).to.be.true; // the field list itself still came from listFields(), not getState
+            });
+
             it('reflects a field\'s current status/observations once a test has updated it', async () => {
-                readFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok' });
+                testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 await flush();
 
                 rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb2' });
+                await flush();
                 const call = rvAdapter.sendTo.getCalls().find((c) => c.args[3] === 'cb2');
                 const fields = call.args[2].fields;
                 const bar = fields.find((f) => f.label === 'Foo.Bar');
                 expect(bar.status).to.equal('confirmed');
                 expect(bar.observationsCount).to.equal(0);
+            });
+        });
+
+        describe('startReadVerifyBaseline', () => {
+            it('replies with an error if no known firmware is connected yet', () => {
+                rvAdapter.idmControlVersion = undefined;
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyBaseline', sinon.match({ error: sinon.match(/not connected/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects a baseline capture if a data block scan, write-learn test or another read-verify operation is already in progress', () => {
+                rvSession.blockScan = { index: 1, blockIds: ['00'] };
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyBaseline', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
+                expect(captureBaselineStub.called).to.be.false;
+            });
+
+            it('rejects an unknown function id', () => {
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 999 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyBaseline', sinon.match({ error: sinon.match(/unknown function/) }), 'cb1')).to.be.true;
+            });
+
+            it('rejects a sensor (read-only) field - a baseline is only meaningful for a writable setting', () => {
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 99 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyBaseline', sinon.match({ error: sinon.match(/sensor/) }), 'cb1')).to.be.true;
+                expect(captureBaselineStub.called).to.be.false;
+            });
+
+            it('replies with { started: true } right away, without waiting for the scan', () => {
+                captureBaselineStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyBaseline', { started: true }, 'cb1')).to.be.true;
+            });
+
+            it('rejects a second baseline/test while one is already running', () => {
+                captureBaselineStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 17, enteredValue: 1 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb2')).to.be.true;
+                expect(testFieldStub.called).to.be.false;
+            });
+
+            it('stores the baseline snapshot/value, with matchesPanel left null when no panel value was given', async () => {
+                captureBaselineStub.resolves({ value: 21, raw: 21, rawHex: '15', scanOutcome: 'ok', snapshot: { A: '1500' } });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyBaselineProgress', sinon.match({
+                    running: false, done: true, function: 17, value: 21, matchesPanel: null,
+                }), 'cb2')).to.be.true;
+
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb3' });
+                await flush();
+                const call = rvAdapter.sendTo.getCalls().find((c) => c.args[3] === 'cb3');
+                const bar = call.args[2].fields.find((f) => f.label === 'Foo.Bar');
+                expect(bar.baseline).to.deep.include({ value: 21, panelValue: null, matchesPanel: null });
+            });
+
+            it('computes matchesPanel against the given panelValue, using the field\'s own tolerance', async () => {
+                captureBaselineStub.resolves({ value: 21, raw: 21, rawHex: '15', scanOutcome: 'ok', snapshot: { A: '15' } });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17, panelValue: 19 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyBaselineProgress', sinon.match({ matchesPanel: false }), 'cb2')).to.be.true;
+            });
+
+            it('clears a stale investigation and moves the field back to pending once a fresh baseline is captured', async () => {
+                testFieldStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', matches: false, investigation: { outcome: 'not-found', searchedElsewhere: true, candidates: [] } });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 99 } });
+                await flush();
+
+                captureBaselineStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', snapshot: { A: '05' } });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb2', message: { function: 17 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'listReadVerifyFields', from: 'admin.0', callback: 'cb3' });
+                await flush();
+                const call = rvAdapter.sendTo.getCalls().find((c) => c.args[3] === 'cb3');
+                const bar = call.args[2].fields.find((f) => f.label === 'Foo.Bar');
+                expect(bar.status).to.equal('pending');
+                expect(bar.investigation).to.be.null;
+            });
+
+            it('reports an error (not a thrown/unhandled rejection) if the scan itself did not come back "ok"', async () => {
+                captureBaselineStub.resolves({ value: null, raw: null, rawHex: null, scanOutcome: 'timeout', snapshot: {} });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyBaselineProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/timeout/) }), 'cb2')).to.be.true;
+            });
+
+            it('reports an error (not a thrown/unhandled rejection) if captureBaseline() itself rejects, and clears the busy flag', async () => {
+                captureBaselineStub.rejects(new Error('boom'));
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyBaselineProgress',
+                    sinon.match({ running: false, done: true, error: sinon.match(/boom/) }), 'cb2')).to.be.true;
+
+                testFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb3', message: { function: 99, enteredValue: 10 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', { started: true }, 'cb3')).to.be.true;
+            });
+        });
+
+        describe('getReadVerifyBaselineProgress', () => {
+            it('replies with an error if no baseline capture has ever been started', () => {
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb1' });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'getReadVerifyBaselineProgress', sinon.match({ error: sinon.match.string }), 'cb1')).to.be.true;
+            });
+
+            it('reports { running: true } while the scan is still going', () => {
+                captureBaselineStub.returns(new Promise(() => { })); // never resolves
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                rvAdapter.onMessage({ command: 'getReadVerifyBaselineProgress', from: 'admin.0', callback: 'cb2' });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyBaselineProgress', { running: true }, 'cb2')).to.be.true;
             });
         });
 
@@ -1085,7 +1223,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 rvSession.blockScan = { index: 1, blockIds: ['00'] };
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb1')).to.be.true;
-                expect(readFieldStub.called).to.be.false;
+                expect(testFieldStub.called).to.be.false;
             });
 
             it('rejects an unknown function id', () => {
@@ -1099,23 +1237,36 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             });
 
             it('replies with { started: true } right away, without waiting for the scan', () => {
-                readFieldStub.returns(new Promise(() => { })); // never resolves
+                testFieldStub.returns(new Promise(() => { })); // never resolves
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'startReadVerifyTest', { started: true }, 'cb1')).to.be.true;
             });
 
             it('rejects starting a second test while one is already running', () => {
-                readFieldStub.returns(new Promise(() => { })); // never resolves
+                testFieldStub.returns(new Promise(() => { })); // never resolves
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
                 expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', sinon.match({ error: sinon.match(/already in progress/) }), 'cb2')).to.be.true;
-                expect(readFieldStub.calledOnce).to.be.true;
+                expect(testFieldStub.calledOnce).to.be.true;
+            });
+
+            it('passes the field\'s stored baseline snapshot (if any) through to testField()', async () => {
+                captureBaselineStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', snapshot: { A: 'AABB' } });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                await flush();
+
+                testFieldStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', matches: false, investigation: null });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 17, enteredValue: 99 } });
+                await flush();
+
+                expect(testFieldStub.calledOnce).to.be.true;
+                expect(testFieldStub.firstCall.args[4]).to.deep.include({ enteredValue: 99, baselineSnapshot: { A: 'AABB' } });
             });
 
             describe('a "setting" (writable) field - one matching value is enough to confirm it', () => {
                 it('marks it confirmed the first time the decoded value matches what was entered', async () => {
-                    readFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok' });
-                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50, previousValue: 40 } });
+                    testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                     await flush();
 
                     rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
@@ -1124,8 +1275,8 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     }), 'cb2')).to.be.true;
                 });
 
-                it('does NOT confirm it when the decoded value does not match what was entered', async () => {
-                    readFieldStub.resolves({ value: 51, raw: 51, rawHex: '3300', scanOutcome: 'ok' });
+                it('does NOT confirm it when the decoded value does not match what was entered (no baseline - stays plain "pending")', async () => {
+                    testFieldStub.resolves({ value: 51, raw: 51, rawHex: '3300', scanOutcome: 'ok', matches: false, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                     await flush();
 
@@ -1136,18 +1287,58 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 });
 
                 it('tolerates float noise from the field\'s own factor instead of demanding exact equality', async () => {
-                    readFieldStub.resolves({ value: 21.500000000000004, raw: 215, rawHex: 'D700', scanOutcome: 'ok' });
+                    testFieldStub.resolves({ value: 21.500000000000004, raw: 215, rawHex: 'D700', scanOutcome: 'ok', matches: true, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 21.5 } });
                     await flush();
 
                     rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
                     expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({ matches: true, status: 'confirmed' }), 'cb2')).to.be.true;
                 });
+
+                it('parks the field under "investigate" with whatever testField() found when a baseline-backed search ran', async () => {
+                    const investigation = { outcome: 'found', searchedElsewhere: true, candidates: [{ block: 'D', func: 21, label: 'Foo.Other' }] };
+                    testFieldStub.resolves({ value: 51, raw: 51, rawHex: '3300', scanOutcome: 'ok', matches: false, investigation });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        matches: false, status: 'investigate', investigation: sinon.match({ outcome: 'found', searchedElsewhere: true }),
+                    }), 'cb2')).to.be.true;
+                });
+
+                it('parks a MATCHING field under "investigate" anyway if its baseline had disagreed with the panel beforehand', async () => {
+                    captureBaselineStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', snapshot: { A: '05' } });
+                    rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17, panelValue: 99 } });
+                    await flush(); // baseline value 5 != panelValue 99 -> matchesPanel: false
+
+                    testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 17, enteredValue: 50 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb3' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
+                        matches: true, status: 'investigate', investigation: sinon.match({ outcome: 'baseline-mismatch' }),
+                    }), 'cb3')).to.be.true;
+                });
+
+                it('confirms normally when the baseline DID match the panel beforehand', async () => {
+                    captureBaselineStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', snapshot: { A: '05' } });
+                    rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17, panelValue: 5 } });
+                    await flush();
+
+                    testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 17, enteredValue: 50 } });
+                    await flush();
+
+                    rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb3' });
+                    expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({ status: 'confirmed' }), 'cb3')).to.be.true;
+                });
             });
 
             describe('a "sensor" (read-only) field - needs 2 DIFFERENT matching values before it counts', () => {
                 it('stays pending after just one matching observation', async () => {
-                    readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    testFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
                     await flush();
 
@@ -1158,11 +1349,11 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 });
 
                 it('becomes reviewed once 2 DIFFERENT values have each matched', async () => {
-                    readFieldStub.onCall(0).resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    testFieldStub.onCall(0).resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
                     await flush();
 
-                    readFieldStub.onCall(1).resolves({ value: 15, raw: 15, rawHex: '0F', scanOutcome: 'ok' });
+                    testFieldStub.onCall(1).resolves({ value: 15, raw: 15, rawHex: '0F', scanOutcome: 'ok', matches: true, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 15 } });
                     await flush();
 
@@ -1173,7 +1364,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 });
 
                 it('does not count the SAME value entered twice as 2 distinct observations', async () => {
-                    readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                    testFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
                     await flush();
                     rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
@@ -1187,7 +1378,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             });
 
             it('reports an error (not a thrown/unhandled rejection) if the scan itself did not come back "ok"', async () => {
-                readFieldStub.resolves({ value: null, raw: null, rawHex: null, scanOutcome: 'timeout' });
+                testFieldStub.resolves({ value: null, raw: null, rawHex: null, scanOutcome: 'timeout', matches: false, investigation: null });
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 await flush();
 
@@ -1196,8 +1387,8 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     sinon.match({ running: false, done: true, error: sinon.match(/timeout/) }), 'cb2')).to.be.true;
             });
 
-            it('reports an error (not a thrown/unhandled rejection) if readField() itself rejects', async () => {
-                readFieldStub.rejects(new Error('not connected to the heat pump control'));
+            it('reports an error (not a thrown/unhandled rejection) if testField() itself rejects', async () => {
+                testFieldStub.rejects(new Error('not connected to the heat pump control'));
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 await flush();
 
@@ -1207,11 +1398,11 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             });
 
             it('clears readVerifyRunning even on error, so a crashed test never permanently blocks starting another one', async () => {
-                readFieldStub.rejects(new Error('boom'));
+                testFieldStub.rejects(new Error('boom'));
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 await flush();
 
-                readFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok' });
+                testFieldStub.resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 10 } });
                 expect(rvAdapter.sendTo.calledWith('admin.0', 'startReadVerifyTest', { started: true }, 'cb2')).to.be.true;
             });
@@ -1224,10 +1415,74 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             });
 
             it('reports { running: true } while the scan is still going', () => {
-                readFieldStub.returns(new Promise(() => { })); // never resolves
+                testFieldStub.returns(new Promise(() => { })); // never resolves
                 rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
                 rvAdapter.onMessage({ command: 'getReadVerifyTestProgress', from: 'admin.0', callback: 'cb2' });
                 expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', { running: true }, 'cb2')).to.be.true;
+            });
+        });
+
+        describe('ignoreReadVerifyField / unignoreReadVerifyField', () => {
+            it('moves a pending field to "ignored"', () => {
+                rvAdapter.onMessage({ command: 'ignoreReadVerifyField', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'ignoreReadVerifyField', { ok: true }, 'cb1')).to.be.true;
+                expect(rvAdapter.readVerifyState[17].status).to.equal('ignored');
+                expect(rvAdapter.readVerifyState[17].ignoredAt).to.be.a('string');
+            });
+
+            it('rejects ignoring a field that is not pending (e.g. already confirmed)', async () => {
+                testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+
+                rvAdapter.onMessage({ command: 'ignoreReadVerifyField', from: 'admin.0', callback: 'cb2', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'ignoreReadVerifyField', sinon.match({ error: sinon.match(/pending/) }), 'cb2')).to.be.true;
+                expect(rvAdapter.readVerifyState[17].status).to.equal('confirmed');
+            });
+
+            it('rejects a non-numeric function id', () => {
+                rvAdapter.onMessage({ command: 'ignoreReadVerifyField', from: 'admin.0', callback: 'cb1', message: { function: 'nope' } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'ignoreReadVerifyField', sinon.match({ error: sinon.match(/function/) }), 'cb1')).to.be.true;
+            });
+
+            it('moves an ignored field back to "pending"', () => {
+                rvAdapter.onMessage({ command: 'ignoreReadVerifyField', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                rvAdapter.onMessage({ command: 'unignoreReadVerifyField', from: 'admin.0', callback: 'cb2', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'unignoreReadVerifyField', { ok: true }, 'cb2')).to.be.true;
+                expect(rvAdapter.readVerifyState[17].status).to.equal('pending');
+                expect(rvAdapter.readVerifyState[17].ignoredAt).to.be.null;
+            });
+
+            it('rejects unignoring a field that is not currently ignored', () => {
+                rvAdapter.onMessage({ command: 'unignoreReadVerifyField', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'unignoreReadVerifyField', sinon.match({ error: sinon.match(/not currently ignored/) }), 'cb1')).to.be.true;
+            });
+        });
+
+        describe('resetReadVerifyField', () => {
+            it('clears an investigate field\'s baseline/investigation and moves it back to pending', async () => {
+                captureBaselineStub.resolves({ value: 5, raw: 5, rawHex: '05', scanOutcome: 'ok', snapshot: { A: '05' } });
+                rvAdapter.onMessage({ command: 'startReadVerifyBaseline', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                await flush();
+
+                testFieldStub.resolves({
+                    value: 51, raw: 51, rawHex: '33', scanOutcome: 'ok', matches: false,
+                    investigation: { outcome: 'not-found', searchedElsewhere: true, candidates: [] },
+                });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 17, enteredValue: 99 } });
+                await flush();
+                expect(rvAdapter.readVerifyState[17].status).to.equal('investigate');
+
+                rvAdapter.onMessage({ command: 'resetReadVerifyField', from: 'admin.0', callback: 'cb3', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledWith('admin.0', 'resetReadVerifyField', { ok: true }, 'cb3')).to.be.true;
+                expect(rvAdapter.readVerifyState[17].status).to.equal('pending');
+                expect(rvAdapter.readVerifyState[17].baselineSnapshot).to.be.null;
+                expect(rvAdapter.readVerifyState[17].investigation).to.be.null;
+            });
+
+            it('rejects resetting a field that is not currently under investigation', () => {
+                rvAdapter.onMessage({ command: 'resetReadVerifyField', from: 'admin.0', callback: 'cb1', message: { function: 17 } });
+                expect(rvAdapter.sendTo.calledOnceWith('admin.0', 'resetReadVerifyField', sinon.match({ error: sinon.match(/not currently under investigation/) }), 'cb1')).to.be.true;
             });
         });
     });

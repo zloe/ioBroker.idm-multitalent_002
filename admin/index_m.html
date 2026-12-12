@@ -484,32 +484,74 @@
         /** Firmware version the last successful loadReadVerifyFields() reported - used only for the
          * downloaded report's header. */
         var readVerifyLastVersion = '';
+        /** True while a baseline capture or test is in flight for ANY field - disables every row's
+         * buttons so a second one can't be started from this tab while the first is still going (the
+         * adapter itself also refuses a second one - see main.js's anyScanOrTestInProgress() - this
+         * is just the UI's own reflection of that). */
+        var readVerifyBusy = false;
 
         function readVerifyStatusLabel(status) {
             if (status === 'confirmed') return _('confirmed');
             if (status === 'reviewed') return _('reviewed');
+            if (status === 'ignored') return _('ignored');
             return _('pending');
         }
 
-        // Redraws BOTH tables from readVerifyFieldsCache - "noch zu bestätigen" (top, doubles as the
-        // field picker: type a value directly into a row and click its own Test button) and "bereits
-        // bestätigt" (bottom) - every field moves from the first to the second the moment its status
-        // flips to confirmed/reviewed. Klaus: "die Tabelle mit den noch zu bestätigenden werten oben,
-        // und alles was bestätigt ist wandert nach unten in die 2. tabelle".
+        function readVerifyFormatValue(value) {
+            return value === null || value === undefined || value === '' ? '-' : String(value);
+        }
+
+        /** One human-readable line describing an investigation result (see lib/read-verify.js's
+         * testField()) - "zuerst im block checken und wenn nix gefunden dann in anderen" means a
+         * 'found' candidate may have come from the field's own block or, if searchedElsewhere is
+         * true, from anywhere else in the firmware. Used both in the "needs a look" table and in the
+         * downloaded report. */
+        function readVerifyInvestigationText(investigation) {
+            if (!investigation) return '';
+            if (investigation.outcome === 'baseline-mismatch') {
+                return _('Target value now matches, but the baseline did not match what the panel showed beforehand - please double-check.');
+            }
+            if (investigation.outcome === 'not-found') {
+                return _('No matching change found anywhere - the panel change may not have been applied, or it affects a block outside the scan.');
+            }
+            var describe = function (c) {
+                return _('Block') + ' ' + c.block + ': ' + c.label + ' (' + _('Function') + ' ' + c.func + ')';
+            };
+            if (investigation.outcome === 'ambiguous') {
+                return _('Ambiguous - multiple possible matches:') + ' ' + investigation.candidates.map(describe).join('; ');
+            }
+            // 'found'
+            var text = _('Found elsewhere in block') + ' ' + describe(investigation.candidates[0]);
+            if (investigation.searchedElsewhere) text += ' ' + _('(after also checking other blocks)');
+            return text;
+        }
+
+        // Redraws all THREE tables from readVerifyFieldsCache - "noch zu bestätigen" (top, doubles as
+        // the field picker: type a value directly into a row and click its own Baseline/Test/Ignore
+        // buttons), "bereits bestätigt" (confirmed/reviewed/ignored) and "zu klären" (a "setting"
+        // mismatch the diff search couldn't resolve into a single clean match on its own) - a field
+        // moves out of "noch zu bestätigen" the moment its status changes. Klaus: "die Tabelle mit den
+        // noch zu bestätigenden werten oben, und alles was bestätigt ist wandert nach unten in die 2.
+        // tabelle", and later: "in der 1. tabelle die möglichkeit nach 'ignore' -> ab in tabelle 2 mit
+        // hinweis ignored und dort die möglichkeit den wieder 'unignore' zu machen".
         function renderReadVerifyTables() {
             var filterText = ($('#readVerifyFilter').val() || '').toLowerCase();
             var filterType = $('input[name="readVerifyTypeFilter"]:checked').val();
             var pending = [];
             var done = [];
+            var investigate = [];
             readVerifyFieldsCache.forEach(function (f) {
-                if (f.status === 'confirmed' || f.status === 'reviewed') done.push(f); else pending.push(f);
+                if (f.status === 'investigate') investigate.push(f);
+                else if (f.status === 'confirmed' || f.status === 'reviewed' || f.status === 'ignored') done.push(f);
+                else pending.push(f);
             });
-            var filteredPending = pending.filter(function (f) {
+            var matchesFilter = function (f) {
                 if (filterType === 'settings' && !f.writable) return false;
                 if (filterType === 'sensors' && f.writable) return false;
                 if (filterText && f.label.toLowerCase().indexOf(filterText) === -1) return false;
                 return true;
-            });
+            };
+            var filteredPending = pending.filter(matchesFilter);
 
             var $pendingBody = $('#readVerifyPendingTable tbody');
             $pendingBody.empty();
@@ -523,18 +565,39 @@
                 if (!f.writable && f.observationsCount > 0) {
                     extra += '<br><span>' + escapeHtml(f.observationsCount + '/2 ' + _('distinct matching values so far')) + '</span>';
                 }
-                var prevInput = f.writable
-                    ? '<input type="text" class="rvPrevValue" style="width:70px" placeholder="' + escapeHtml(_('before')) + '">'
-                    : '';
+
+                // A "setting" field can capture a baseline (a full snapshot right before the panel
+                // change) so a later mismatch can be diffed against it - see lib/read-verify.js. A
+                // "sensor" never needs one: there's no deliberate change to diff around, just a
+                // current reading.
+                var baselineCell;
+                if (!f.writable) {
+                    baselineCell = '-';
+                } else if (f.baseline) {
+                    baselineCell = escapeHtml(readVerifyFormatValue(f.baseline.value)) + '<br><span style="font-weight:normal">' + escapeHtml(f.baseline.at || '') + '</span>';
+                    if (f.baseline.matchesPanel === false) {
+                        baselineCell += '<br><span class="rvMismatch">' + escapeHtml(_('Baseline does not match what the panel showed')) + '</span>';
+                    }
+                    baselineCell += '<br><button class="btn-small waves-effect waves-light translate rvBaselineButton" type="button">' + escapeHtml(_('Recapture')) + '</button>';
+                } else {
+                    baselineCell = '<input type="text" class="rvPanelValue" style="width:70px" placeholder="' + escapeHtml(_('Panel shows now (optional)')) + '">' +
+                        '<br><button class="btn-small waves-effect waves-light translate rvBaselineButton" type="button">' + escapeHtml(_('Capture baseline')) + '</button>';
+                }
+
                 var valuePlaceholder = f.writable ? _('after (set at the panel)') : _('current value (read at the panel)');
                 var $row = $('<tr>').attr('id', 'rvRow' + f.function).html(
                     '<td>' + escapeHtml(f.label) + extra + '</td>' +
                     '<td>' + escapeHtml(typeLabel) + '</td>' +
-                    '<td>' + prevInput + '</td>' +
+                    '<td>' + escapeHtml(readVerifyFormatValue(f.currentValue)) + '</td>' +
+                    '<td>' + baselineCell + '</td>' +
                     '<td><input type="text" class="rvValue" style="width:90px" placeholder="' + escapeHtml(valuePlaceholder) + '"></td>' +
-                    '<td><button class="btn-small waves-effect waves-light translate" type="button">' + escapeHtml(_('Test')) + '</button></td>'
+                    '<td><button class="btn-small waves-effect waves-light translate rvTestButton" type="button">' + escapeHtml(_('Test')) + '</button></td>' +
+                    '<td><button class="btn-small waves-effect waves-light translate rvIgnoreButton" type="button">' + escapeHtml(_('Ignore')) + '</button></td>'
                 );
-                $row.find('button').on('click', function () { testReadVerifyField(f); });
+                $row.find('.rvBaselineButton').on('click', function () { captureReadVerifyBaseline(f); });
+                $row.find('.rvTestButton').on('click', function () { testReadVerifyField(f); });
+                $row.find('.rvIgnoreButton').on('click', function () { ignoreReadVerifyField(f); });
+                if (readVerifyBusy) $row.find('button').prop('disabled', true);
                 $pendingBody.append($row);
             });
 
@@ -543,21 +606,47 @@
             done.slice().sort(function (a, b) { return a.label.localeCompare(b.label); }).forEach(function (f) {
                 var typeLabel = f.writable ? _('Setting') : _('Sensor');
                 var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
-                var when = f.lastOutcome ? f.lastOutcome.at : '';
-                $doneBody.append('<tr class="outcome-' + escapeHtml(f.status) + '">' +
+                var when = f.status === 'ignored' ? (f.ignoredAt || '') : (f.lastOutcome ? f.lastOutcome.at : '');
+                var $row = $('<tr>').addClass('outcome-' + f.status).html(
                     '<td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td>' +
                     '<td>' + escapeHtml(readVerifyStatusLabel(f.status)) + '</td>' +
-                    '<td>' + escapeHtml(valueText) + '</td><td>' + escapeHtml(when) + '</td></tr>');
+                    '<td>' + escapeHtml(readVerifyFormatValue(valueText)) + '</td><td>' + escapeHtml(when) + '</td>' +
+                    '<td>' + (f.status === 'ignored' ? '<button class="btn-small waves-effect waves-light translate rvUnignoreButton" type="button">' + escapeHtml(_('Unignore')) + '</button>' : '') + '</td>'
+                );
+                if (f.status === 'ignored') {
+                    $row.find('.rvUnignoreButton').on('click', function () { unignoreReadVerifyField(f); });
+                    if (readVerifyBusy) $row.find('button').prop('disabled', true);
+                }
+                $doneBody.append($row);
+            });
+
+            var $investigateBody = $('#readVerifyInvestigateTable tbody');
+            $investigateBody.empty();
+            investigate.forEach(function (f) {
+                var typeLabel = f.writable ? _('Setting') : _('Sensor');
+                var enteredText = f.lastOutcome ? readVerifyFormatValue(f.lastOutcome.enteredValue) : '';
+                var decodedText = f.lastOutcome ? readVerifyFormatValue(f.lastOutcome.decodedValue) : '';
+                var $row = $('<tr>').html(
+                    '<td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td>' +
+                    '<td>' + escapeHtml(enteredText) + '</td><td>' + escapeHtml(decodedText) + '</td>' +
+                    '<td>' + escapeHtml(readVerifyInvestigationText(f.investigation)) + '</td>' +
+                    '<td><button class="btn-small waves-effect waves-light translate rvResetButton" type="button">' + escapeHtml(_('Reset')) + '</button></td>'
+                );
+                $row.find('.rvResetButton').on('click', function () { resetReadVerifyField(f); });
+                if (readVerifyBusy) $row.find('button').prop('disabled', true);
+                $investigateBody.append($row);
             });
 
             $('#readVerifyPendingCount').text(filteredPending.length + ' / ' + pending.length);
             $('#readVerifyDoneCount').text(done.length);
+            $('#readVerifyInvestigateCount').text(investigate.length);
         }
 
-        // Fetches the current field list + bookkeeping from the adapter (see main.js's
-        // handleListReadVerifyFieldsMessage()) and redraws both tables. Called once from load()
-        // (harmless if not connected yet - just shows the "not connected" status text below) and
-        // again after every single test, plus from a manual "Refresh" button for after reconnecting.
+        // Fetches the current field list + bookkeeping (and each field's live current value - see
+        // main.js's handleListReadVerifyFieldsMessage()) and redraws all three tables. Called once
+        // from load() (harmless if not connected yet - just shows the "not connected" status text
+        // below), again after every baseline capture/test/ignore/unignore/reset, and from a manual
+        // "Refresh" button for after reconnecting.
         async function loadReadVerifyFields() {
             var res = await sendToAdapterPromise('listReadVerifyFields', {});
             if (!res || res.error) {
@@ -571,9 +660,52 @@
         }
 
         // Same two-round-trip pattern as startBlockScan()/startWriteLearnTest() (start, then poll -
-        // see startBlockScan()'s own comment for why) - a single field's test is just one quiet,
-        // single-block scan, but still goes through the adapter's own state machine like everything
-        // else here, so the same pattern applies.
+        // see startBlockScan()'s own comment for why) - captures a full snapshot of the firmware
+        // RIGHT NOW, before Klaus goes to change this "setting" at the physical panel, so a later
+        // mismatch (see testReadVerifyField() below) can be diffed against it instead of just
+        // reporting "wrong value" with nothing more to go on. The optional "Panel shows now" value is
+        // compared against the freshly-read baseline immediately, to catch Klaus' own "aktueller wert
+        // stimmt nicht überein" scenario right away rather than only after the fact.
+        async function captureReadVerifyBaseline(field) {
+            var $row = $('#rvRow' + field.function);
+            var panelRaw = $row.find('.rvPanelValue').val();
+            var panelValue = (panelRaw !== undefined && panelRaw !== '' && !isNaN(parseFloat(panelRaw))) ? parseFloat(panelRaw) : null;
+
+            readVerifyBusy = true;
+            renderReadVerifyTables();
+            $('#readVerifyStatus').text(_('Capturing baseline...') + ' ' + field.label);
+
+            var start = await sendToAdapterPromise('startReadVerifyBaseline', { function: field.function, panelValue: panelValue });
+            if (!start || start.error) {
+                $('#readVerifyStatus').text(_('Test failed: ') + ((start && start.error) || _('unknown error')));
+                readVerifyBusy = false;
+                renderReadVerifyTables();
+                return;
+            }
+
+            var progress;
+            for (; ;) {
+                await delay(500);
+                progress = await sendToAdapterPromise('getReadVerifyBaselineProgress', {});
+                if (!progress || progress.error) {
+                    $('#readVerifyStatus').text(_('Test failed: ') + ((progress && progress.error) || _('unknown error')));
+                    readVerifyBusy = false;
+                    await loadReadVerifyFields();
+                    return;
+                }
+                if (progress.running) continue;
+                break;
+            }
+
+            $('#readVerifyStatus').text('');
+            readVerifyBusy = false;
+            await loadReadVerifyFields();
+        }
+
+        // Same two-round-trip pattern as startBlockScan()/startWriteLearnTest() - a single field's
+        // test is just one quiet, full-firmware scan (so a mismatch can be diffed against a baseline,
+        // if one was captured - see lib/read-verify.js's testField()), but still goes through the
+        // adapter's own state machine like everything else here, so the same pattern applies.
         async function testReadVerifyField(field) {
             var $row = $('#rvRow' + field.function);
             var enteredRaw = $row.find('.rvValue').val();
@@ -582,16 +714,16 @@
                 $('#readVerifyStatus').text(_('Please enter a numeric value first.'));
                 return;
             }
-            var prevRaw = $row.find('.rvPrevValue').val();
-            var previousValue = (prevRaw !== undefined && prevRaw !== '' && !isNaN(parseFloat(prevRaw))) ? parseFloat(prevRaw) : null;
 
-            $row.find('button').prop('disabled', true);
+            readVerifyBusy = true;
+            renderReadVerifyTables();
             $('#readVerifyStatus').text(_('Testing ') + field.label + '...');
 
-            var start = await sendToAdapterPromise('startReadVerifyTest', { function: field.function, enteredValue: enteredValue, previousValue: previousValue });
+            var start = await sendToAdapterPromise('startReadVerifyTest', { function: field.function, enteredValue: enteredValue });
             if (!start || start.error) {
                 $('#readVerifyStatus').text(_('Test failed: ') + ((start && start.error) || _('unknown error')));
-                $row.find('button').prop('disabled', false);
+                readVerifyBusy = false;
+                renderReadVerifyTables();
                 return;
             }
 
@@ -601,6 +733,7 @@
                 progress = await sendToAdapterPromise('getReadVerifyTestProgress', {});
                 if (!progress || progress.error) {
                     $('#readVerifyStatus').text(_('Test failed: ') + ((progress && progress.error) || _('unknown error')));
+                    readVerifyBusy = false;
                     await loadReadVerifyFields();
                     return;
                 }
@@ -608,26 +741,72 @@
                 break;
             }
 
-            $('#readVerifyStatus').text(progress.matches
-                ? _('Match') + ': ' + field.label + ' = ' + progress.decodedValue + ' (' + readVerifyStatusLabel(progress.status) + ')'
-                : _('Mismatch') + ': ' + _('entered') + ' ' + enteredValue + ', ' + _('adapter reads') + ' ' + progress.decodedValue);
-            await loadReadVerifyFields(); // redraws both tables - this field may have just moved to "done"
+            if (progress.matches) {
+                $('#readVerifyStatus').text(_('Match') + ': ' + field.label + ' = ' + progress.decodedValue + ' (' + readVerifyStatusLabel(progress.status) + ')');
+            } else if (progress.investigation) {
+                $('#readVerifyStatus').text(_('Mismatch') + ': ' + field.label + ' - ' + readVerifyInvestigationText(progress.investigation));
+            } else {
+                $('#readVerifyStatus').text(_('Mismatch') + ': ' + _('entered') + ' ' + enteredValue + ', ' + _('adapter reads') + ' ' + progress.decodedValue);
+            }
+            readVerifyBusy = false;
+            await loadReadVerifyFields(); // redraws all three tables - this field may have just moved
+        }
+
+        // Klaus, 2026-12-12: "in der 1. tabelle die möglichkeit nach 'ignore' -> ab in tabelle 2 mit
+        // hinweis ignored und dort die möglichkeit den wieder 'unignore' zu machen" - pure bookkeeping
+        // round trips, no scan involved, so no polling needed.
+        async function ignoreReadVerifyField(field) {
+            var res = await sendToAdapterPromise('ignoreReadVerifyField', { function: field.function });
+            if (!res || res.error) {
+                $('#readVerifyStatus').text((res && res.error) || _('unknown error'));
+                return;
+            }
+            await loadReadVerifyFields();
+        }
+
+        async function unignoreReadVerifyField(field) {
+            var res = await sendToAdapterPromise('unignoreReadVerifyField', { function: field.function });
+            if (!res || res.error) {
+                $('#readVerifyStatus').text((res && res.error) || _('unknown error'));
+                return;
+            }
+            await loadReadVerifyFields();
+        }
+
+        // Clears a "needs a look" field's baseline/investigation so Klaus can start a clean
+        // baseline/test cycle over for it.
+        async function resetReadVerifyField(field) {
+            var res = await sendToAdapterPromise('resetReadVerifyField', { function: field.function });
+            if (!res || res.error) {
+                $('#readVerifyStatus').text((res && res.error) || _('unknown error'));
+                return;
+            }
+            await loadReadVerifyFields();
         }
 
         // Builds a small, self-contained HTML report (no external resources), same spirit as
-        // buildWriteLearnReportHtml()/buildScanReportHtml() above - everything confirmed/reviewed so
-        // far, plus (for completeness) whatever is still pending.
+        // buildWriteLearnReportHtml()/buildScanReportHtml() above - everything confirmed/reviewed/
+        // ignored so far, whatever still needs a look, plus (for completeness) whatever is pending.
         function buildReadVerifyReportHtml(version, fields) {
             function row(f) {
                 var typeLabel = f.writable ? 'Setting' : 'Sensor';
                 var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
-                var when = f.lastOutcome ? f.lastOutcome.at : '';
+                var when = f.status === 'ignored' ? (f.ignoredAt || '') : (f.lastOutcome ? f.lastOutcome.at : '');
                 return '<tr class="outcome-' + escapeHtml(f.status) + '"><td>' + escapeHtml(f.label) + '</td>' +
                     '<td>' + escapeHtml(typeLabel) + '</td><td>' + escapeHtml(f.function) + '</td>' +
                     '<td>' + escapeHtml(f.status) + '</td><td>' + escapeHtml(valueText) + '</td><td>' + escapeHtml(when) + '</td></tr>';
             }
-            var done = fields.filter(function (f) { return f.status === 'confirmed' || f.status === 'reviewed'; });
+            function investigateRow(f) {
+                var typeLabel = f.writable ? 'Setting' : 'Sensor';
+                var enteredText = f.lastOutcome ? f.lastOutcome.enteredValue : '';
+                var decodedText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
+                return '<tr><td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td><td>' + escapeHtml(f.function) + '</td>' +
+                    '<td>' + escapeHtml(enteredText) + '</td><td>' + escapeHtml(decodedText) + '</td>' +
+                    '<td>' + escapeHtml(readVerifyInvestigationText(f.investigation)) + '</td></tr>';
+            }
+            var done = fields.filter(function (f) { return f.status === 'confirmed' || f.status === 'reviewed' || f.status === 'ignored'; });
             var pending = fields.filter(function (f) { return f.status === 'pending'; });
+            var investigate = fields.filter(function (f) { return f.status === 'investigate'; });
             return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
                 '<title>idm-multitalent_002 read-verify</title>\n' +
                 '<style>\n' +
@@ -636,14 +815,18 @@
                 'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; vertical-align: top; }\n' +
                 'th { background: #eee; font-family: sans-serif; }\n' +
                 'tr.outcome-confirmed, tr.outcome-reviewed { background: #eaffea; }\n' +
+                'tr.outcome-ignored { background: #f0f0f0; }\n' +
                 '</style>\n</head>\n<body>\n' +
                 '<h1>idm-multitalent_002 read-verify</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
-                'Confirmed/reviewed: ' + done.length + ', still pending: ' + pending.length + '<br>\n' +
+                'Confirmed/reviewed/ignored: ' + done.length + ', needs a look: ' + investigate.length + ', still pending: ' + pending.length + '<br>\n' +
                 'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
-                '<h2>Confirmed / reviewed (' + done.length + ')</h2>\n' +
+                '<h2>Confirmed / reviewed / ignored (' + done.length + ')</h2>\n' +
                 '<table>\n<thead><tr><th>Field</th><th>Type</th><th>Function</th><th>Status</th><th>Value</th><th>When</th></tr></thead>\n<tbody>\n' +
                 done.map(row).join('\n') + '\n</tbody>\n</table>\n' +
+                '<h2>Needs a look (' + investigate.length + ')</h2>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Type</th><th>Function</th><th>Entered</th><th>Decoded</th><th>Finding</th></tr></thead>\n<tbody>\n' +
+                investigate.map(investigateRow).join('\n') + '\n</tbody>\n</table>\n' +
                 '<h2>Still pending (' + pending.length + ')</h2>\n' +
                 '<table>\n<thead><tr><th>Field</th><th>Type</th><th>Function</th><th>Status</th><th>Value</th><th>When</th></tr></thead>\n<tbody>\n' +
                 pending.map(row).join('\n') + '\n</tbody>\n</table>\n' +
@@ -816,7 +999,7 @@
             <div class="row">
                 <div class="col s12">
                     <h6 class="translate">Read-check: confirm settings/sensor values</h6>
-                    <p class="translate">For a "setting" (writable field): change it at the physical panel to a value of your choosing, then enter that value here and click Test - a single matching read-back confirms it. For a "sensor"/status field (read-only): just enter what the panel currently shows - since nobody deliberately set that value, it only counts as confirmed once at least 2 DIFFERENT values have each matched. Each field moves to the "already confirmed" table below once that happens. This never writes anything to the heat pump - safe for fields on a circuit you actually use, unlike the write test below.</p>
+                    <p class="translate">For a "setting" (writable field): optionally capture a baseline first (compare it against what the panel shows right now), change it at the physical panel to a value of your choosing, enter that value and click Test - a single matching read-back confirms it. If it does NOT match, the adapter searches for where the change actually landed - first in the field's own data block, then, only if nothing turns up there, everywhere else - and parks the field under "needs a look" with what it found. For a "sensor"/status field (read-only): just enter what the panel currently shows - since nobody deliberately set that value, it only counts as confirmed once at least 2 DIFFERENT values have each matched. A field can also be set aside with "Ignore" and brought back later with "Unignore". This never writes anything to the heat pump - safe for fields on a circuit you actually use, unlike the write test below.</p>
                 </div>
                 <div class="col s12">
                     <button id="readVerifyRefreshButton" class="btn-small waves-effect waves-light translate" type="button" onclick="loadReadVerifyFields()">Refresh</button>
@@ -839,8 +1022,26 @@
                             <tr>
                                 <th class="translate">Field</th>
                                 <th class="translate">Type</th>
-                                <th class="translate">Before</th>
+                                <th class="translate">Current</th>
+                                <th class="translate">Baseline</th>
                                 <th class="translate">Value</th>
+                                <th></th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="col s12">
+                    <h6><span class="translate">Needs a look</span> (<span id="readVerifyInvestigateCount">0</span>)</h6>
+                    <table id="readVerifyInvestigateTable">
+                        <thead>
+                            <tr>
+                                <th class="translate">Field</th>
+                                <th class="translate">Type</th>
+                                <th class="translate">Entered</th>
+                                <th class="translate">Value</th>
+                                <th class="translate">Outcome</th>
                                 <th></th>
                             </tr>
                         </thead>
@@ -857,6 +1058,7 @@
                                 <th class="translate">Status</th>
                                 <th class="translate">Value</th>
                                 <th class="translate">When</th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody></tbody>
