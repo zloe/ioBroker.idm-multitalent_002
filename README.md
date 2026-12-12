@@ -69,22 +69,34 @@ what changes can.
 That is what **write-learn mode** does, available in the admin UI's "Diagnostics" tab, right below
 "Scan data blocks" (both moved into their own tab, separate from the ordinary connection settings,
 so the results tables either one can produce have the full page to themselves):
-for a curated set of fields, one at a time, it
 
-1. reads every known data block as a baseline,
+before testing anything, it first scans every known data block once to see which ones actually
+respond on the connected firmware - non-responding blocks are then skipped on every re-read for the
+rest of the run, rather than being asked after (and waited on to time out) for every single field.
+Then, for a curated set of fields, one at a time, it
+
+1. reads every (responding) data block as a baseline,
 2. writes a small, deliberately safe test value for the one field being checked,
 3. re-reads every data block again (not just the field's own block, since a write can land on any
    register) and compares the two,
-4. and, whatever it finds, writes the original value back before moving on to the next field.
+4. and, whatever it finds, writes the original value back before moving on to the next field -
+   individually, for each byte range that actually changed: if a changed range belongs to a
+   DIFFERENT, already-documented field than the one being tested, it's restored through THAT
+   field's own function id and its own previously-read value, not by blindly re-sending the tested
+   field's old value (which could restore the wrong width or scale if the two fields differ).
 
 The result for each field is one of: **confirmed** (exactly the intended field changed, nothing
 else), **no-effect** (nothing changed anywhere - this function id doesn't seem to do anything on
-this firmware), **collision** (the intended field changed along with something else, or something
-else changed instead - the id is wired to the wrong register), or **restore-mismatch** (a
-collision's restore write didn't fully undo the collateral change - needs a look at the physical
-panel). A **confirmed**/**no-effect** result needs no attention; anything else should be checked
-manually before relying on that field. All results download as an HTML report, the same way as a
-block scan's.
+this firmware), **collision** (the write also changed one or more OTHER already-documented fields -
+each one individually identified and restored through its own function id, as above - the tested id
+is wired to the wrong register, but nothing is left wrong afterwards), **unknown-collision** (at
+least one changed byte range belongs to no known, writable field at all - genuinely impossible to
+auto-restore, since there is no function id to restore it through; everything else that CAN be
+identified is still restored), or **restore-mismatch** (a restore write was attempted for a known
+field, but a follow-up scan found something other than exactly the expected still-unrestorable
+ranges - a real, unexpected failure). A **confirmed**/**no-effect** result needs no attention;
+anything else should be checked manually before relying on that field. All results download as an
+HTML report, the same way as a block scan's.
 
 While a run is in progress, the admin page shows every field of the chosen preset right away, as a
 table: each one already finished shows its real outcome (with the exact before/after values any
@@ -113,15 +125,21 @@ A run pauses normal polling/writing for its whole duration and resumes automatic
 finishes, same as a block scan.
 
 **The run stops and asks before continuing past a field that needs attention.** The moment a
-field comes back as anything other than `confirmed`/`no-effect` - a `collision`,
-`restore-mismatch`, or an outright `error` - the admin page shows a clear banner naming exactly
-that field, what happened, and how many fields are still untested, and the run itself pauses
-right there: no further field is touched until you choose, in the admin UI, either "Test the next
-field anyway" or "Stop here". This replaces what earlier versions did (silently moving on to the
-next field no matter what), which on a real connection problem meant testing - and failing in
-exactly the same way - every remaining field in the preset one after another, with no chance to
-stop and check what was actually going on until the whole thing had already ground through all of
-them.
+field comes back as anything other than `confirmed`/`no-effect` - a `collision`, `unknown-
+collision`, `restore-mismatch`, or an outright `error` - the admin page shows a clear banner naming
+exactly that field, what happened, and how many fields are still untested, and the run itself
+pauses right there: no further field is touched until you choose, in the admin UI, one of three
+options. **"Test the next field anyway"** and **"Stop here"** work as before - move on, or stop the
+run and leave every remaining field untested. The third, **"I corrected it at the panel - check
+again"**, is for when you've just gone and fixed the affected value yourself at the physical control
+panel: it triggers a pure, read-only re-scan compared against that same field's own baseline (no
+write at all) - if it now matches again, the run simply continues on its own, exactly as "Test the
+next field anyway" would; if it still finds something different, the banner updates to show exactly
+what, and offers the same three options again, as many times as it takes. This replaces what
+earlier versions did (silently moving on to the next field no matter what), which on a real
+connection problem meant testing - and failing in exactly the same way - every remaining field in
+the preset one after another, with no chance to stop and check what was actually going on until the
+whole thing had already ground through all of them.
 
 ### If something goes wrong
 
@@ -137,11 +155,13 @@ table.
 
 **What shows up in the log.** Every field gets two lines at the adapter's normal "info" level: one
 when it starts being tested, one with the outcome once it finishes - `confirmed`/`no-effect` stay at
-info level, anything needing attention (`collision`/`ambiguous`/`restore-mismatch`, or an outright
-`error`) logs at `warn` instead, together with the exact decoded before/after values for everything
-that changed, not just the one field being tested. (The flood of `block scan: requesting block XX`
-lines the several internal re-reads behind each field used to log at info is now at `debug`,
-specifically so these two lines are what you actually see.)
+info level, anything needing attention (`collision`/`unknown-collision`/`restore-mismatch`, or an
+outright `error`) logs at `warn` instead, together with the exact decoded before/after values for
+everything that changed, not just the one field being tested. (The flood of `block scan: requesting
+block XX` lines the several internal re-reads behind each field used to log at info is now at
+`debug`, specifically so these two lines are what you actually see.) Using "I corrected it at the
+panel - check again" also logs its own line, at info once it comes back clean again or at warn if it
+still finds a difference.
 
 **If a field reports `error`.** Unlike a safely-detected `collision` (always restored and logged in
 full) or a plain `no-effect`, `error` means something - usually a timeout waiting for the heat pump
@@ -153,7 +173,10 @@ further automatic attempt to restore it. The log line (and the admin UI's pause 
 names the field and its function id either way; if it says the write may have been sent, check that
 field's current value at the physical control panel against what it should normally be before
 trusting it again. (`restore-mismatch` is the related case where a restore WAS attempted but didn't
-fully take - same manual check applies.) Before 2.4.5, a write that never finished sending was left
+fully take, and `unknown-collision` is the case where a changed byte range has no known field behind
+it at all, so there was nothing to restore it through in the first place - same manual check applies
+to both; everything else that COULD be identified and restored still is.) Before 2.4.5, a write that
+never finished sending was left
 sitting in the session's internal send queue rather than being discarded either way - harmless on
 its own, but if that then happened to EVERY field in a run (for example because something about the
 run itself, not the connection, was silently preventing any of its test writes from ever being sent
@@ -219,6 +242,34 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.6 (2026-12-12)
+* (zloe) write-learn mode now scans every known data block once, right at the start of a run, to see
+  which ones actually respond on the connected firmware - the rest of the run then only ever
+  re-reads those, instead of asking after (and waiting out the timeout for) every non-responding
+  block again for every single field. Pure a performance improvement for a whole preset's worth of
+  fields; which blocks are known to exist and what a field's own result means is unchanged
+* (zloe) fixed a real restore bug: when a test write also changed a DIFFERENT, already-documented
+  field (a `collision`), the restore previously always wrote the TESTED field's own old value back
+  through the TESTED field's own function id - even though what actually needed undoing was the
+  other field's change. If the two fields differ in byte width or scaling factor, this could restore
+  the wrong thing. Every changed byte range is now restored individually, through its OWN function
+  id and its OWN previously-read value (captured in the very same baseline scan that covers every
+  block, not just the one being tested)
+* (zloe) replaced the `ambiguous` outcome with `unknown-collision`: a changed byte range that belongs
+  to no known, writable field at all genuinely cannot be auto-restored (there's no function id to
+  restore it through), and now says so explicitly - everything else that changed and COULD be
+  identified is still restored as normal, rather than the whole field being left untouched the way
+  `ambiguous` previously meant
+* (zloe) the admin UI's pause banner, shown whenever a field needs attention, now offers a third
+  option alongside "Test the next field anyway" and "Stop here": **"I corrected it at the panel -
+  check again"**, for when you've just fixed the value yourself at the physical control panel. It
+  triggers a pure, read-only re-scan against that field's own baseline (no write at all) - clean,
+  and the run continues on its own; still different, and the banner updates with exactly what's
+  still wrong and offers the same three choices again, however many times it takes. Requested by
+  Klaus after his first live runs against real hardware, where the obvious next step after a
+  collision was simply correcting it by hand right there and continuing, without restarting the
+  whole preset
+
 ### 2.4.5 (2026-12-11)
 * (zloe) fixed a real deadlock in write-learn mode: a field's test write was enqueued to be sent,
   but nothing was actually left to pick it up and send it once the field's own baseline scan
