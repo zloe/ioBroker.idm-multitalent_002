@@ -206,7 +206,7 @@
                 'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; vertical-align: top; }\n' +
                 'th { background: #eee; font-family: sans-serif; }\n' +
                 'tr.outcome-confirmed, tr.outcome-no-effect { background: #eaffea; }\n' +
-                'tr.outcome-collision, tr.outcome-ambiguous, tr.outcome-restore-mismatch, tr.outcome-error { background: #ffecec; }\n' +
+                'tr.outcome-collision, tr.outcome-unknown-collision, tr.outcome-restore-mismatch, tr.outcome-error { background: #ffecec; }\n' +
                 '</style>\n</head>\n<body>\n' +
                 '<h1>idm-multitalent_002 write-learn test</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
@@ -267,7 +267,15 @@
             var $banner = $('#writeLearnPausedBanner');
             if (!paused) { $banner.hide(); return; }
             var reason;
-            if (paused.itemReport.outcome === 'error') {
+            // paused.recheckChanges - set only once a 'recheck' (see continueWriteLearnTestChoice()
+            // below) came back STILL finding a mismatch - reflects what is CURRENTLY still wrong
+            // against the item's own baseline, which is what the person needs to see after they've
+            // just tried a manual correction at the panel; the original itemReport's test outcome
+            // below it is now stale at that point and would be misleading to show instead.
+            if (paused.recheckChanges) {
+                reason = _('Still different after your correction') + ': ' +
+                    (paused.recheckChanges.length ? changesToHtml(paused.recheckChanges).replace(/<br>/g, '; ') : '');
+            } else if (paused.itemReport.outcome === 'error') {
                 reason = paused.itemReport.error;
             } else {
                 var badTest = paused.itemReport.tests.filter(function (t) {
@@ -280,6 +288,11 @@
             $banner.find('.writeLearnPausedReason').text(reason);
             $banner.find('.writeLearnPausedCount').text(_('Field ') + (paused.index + 1) + '/' + paused.total + ' - ' +
                 (paused.total - paused.index - 1) + ' ' + _('field(s) not tested yet'));
+            // Recheck is a pure re-scan against the item's own baseline (see write-learn.js's
+            // recheck()) - meaningless for an 'error' outcome (a write that never finished sending,
+            // say), since no baseline scan ever ran to compare against. Hide it there so it's never
+            // offered where it could only ever report "nothing to recheck" and wrongly continue.
+            $banner.find('#writeLearnPausedRecheck').toggle(paused.itemReport.outcome !== 'error');
             $banner.show();
         }
 
@@ -289,10 +302,15 @@
         // startWriteLearnTest()'s loop picks up either the next field starting ('continue') or the
         // run's own final result ('abort').
         async function continueWriteLearnTestChoice(action) {
-            $('#writeLearnPausedBanner').hide();
-            $('#writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', true);
+            // Unlike 'continue'/'abort', a 'recheck' does not necessarily end the pause (see
+            // main.js's handleStartWriteLearnTestMessage()'s onNeedsConfirmation callback) - the
+            // very next poll in startWriteLearnTest()'s loop re-renders this same banner, either
+            // gone (resolved) or showing what's still different (still paused), so the banner is
+            // only hidden here for 'continue'/'abort', which always end it right away.
+            if (action !== 'recheck') $('#writeLearnPausedBanner').hide();
+            $('#writeLearnPausedRecheck, #writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', true);
             await sendToAdapterPromise('continueWriteLearnTest', { action: action });
-            $('#writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', false);
+            $('#writeLearnPausedRecheck, #writeLearnPausedContinue, #writeLearnPausedAbort').prop('disabled', false);
         }
 
         // Fills the preset dropdown from the adapter (see main.js's handleListWriteLearnPresets-
@@ -551,6 +569,8 @@
                     <p><b class="writeLearnPausedField"></b></p>
                     <p class="writeLearnPausedReason"></p>
                     <p class="writeLearnPausedCount"></p>
+                    <button id="writeLearnPausedRecheck" class="btn waves-effect waves-light translate" type="button"
+                        onclick="continueWriteLearnTestChoice('recheck')">I corrected it at the panel - check again</button>
                     <button id="writeLearnPausedContinue" class="btn waves-effect waves-light translate" type="button"
                         onclick="continueWriteLearnTestChoice('continue')">Test the next field anyway</button>
                     <button id="writeLearnPausedAbort" class="btn waves-effect waves-light red translate" type="button"

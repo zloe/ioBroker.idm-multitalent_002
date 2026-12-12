@@ -558,5 +558,29 @@ systemDictionary = {
         'es': 'Prueba de escritura interrumpida tras confirmación: ',
         'pl': 'Test zapisu przerwany po potwierdzeniu: ',
         'zh-cn': '确认后已中止写入测试：'
+    },
+    'I corrected it at the panel - check again': {
+        'en': 'I corrected it at the panel - check again',
+        'de': 'Ich hab\'s am Bedienteil korrigiert - nochmal prüfen',
+        'ru': 'Я исправил это на панели управления - проверить ещё раз',
+        'pt': 'Eu corrigi no painel físico - verificar novamente',
+        'nl': 'Ik heb het op het bedieningspaneel gecorrigeerd - opnieuw controleren',
+        'fr': "Je l'ai corrigé sur le panneau de commande - revérifier",
+        'it': 'L\'ho corretto sul pannello fisico - controlla di nuovo',
+        'es': 'Lo corregí en el panel físico - verificar de nuevo',
+        'pl': 'Poprawiłem to na panelu sterowania - sprawdź ponownie',
+        'zh-cn': '我已在面板上更正 - 再次检查'
+    },
+    'Still different after your correction': {
+        'en': 'Still different after your correction',
+        'de': 'Immer noch anders nach deiner Korrektur',
+        'ru': 'Всё ещё отличается после вашего исправления',
+        'pt': 'Ainda diferente após sua correção',
+        'nl': 'Nog steeds anders na jouw correctie',
+        'fr': 'Toujours différent après votre correction',
+        'it': 'Ancora diverso dopo la tua correzione',
+        'es': 'Todavía diferente después de tu corrección',
+        'pl': 'Nadal inne po Twojej poprawce',
+        'zh-cn': '更正后仍然不同'
     }
 };

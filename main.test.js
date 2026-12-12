@@ -789,6 +789,81 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
 
                     expect(decision).to.equal('continue');
                 });
+
+                it('on "recheck", calls recheck() and resolves with "continue" (clearing the pause) once it reports nothing is different anymore', async () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                    const itemReport = { item, outcome: 'collision', tests: [{ testValue: 1, outcome: 'collision', restored: false, changes: [] }] };
+                    const recheck = sinon.stub().resolves([]);
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport, recheck });
+                    let decision;
+                    confirmationPromise.then((d) => { decision = d; });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'recheck' } });
+                    await flush();
+
+                    expect(recheck.calledOnce, 'the item\'s own recheck() must be called, not a fresh scan of its own').to.be.true;
+                    expect(decision, 'a clean recheck must resolve the pause exactly like "continue"').to.equal('continue');
+                    expect(wlAdapter.writeLearnPaused, 'cleared once the recheck comes back clean').to.be.null;
+                    expect(wlAdapter.log.info.calledWithMatch(/write-learn: "Heizkreis-C\.Betriebsart" now matches its baseline again after the manual correction/)).to.be.true;
+                });
+
+                it('on "recheck", stays paused and updates writeLearnPaused.recheckChanges when recheck() still finds a mismatch, then lets a later "continue" move on', async () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                    const itemReport = { item, outcome: 'collision', tests: [{ testValue: 1, outcome: 'collision', restored: false, changes: [] }] };
+                    const stillDiffering = [{ block: '07', label: 'Heizkreis-X.Unrelated', func: 99, beforeHex: '05', afterHex: '09', beforeValue: 5, afterValue: 9 }];
+                    const recheck = sinon.stub().resolves(stillDiffering);
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport, recheck });
+                    let decision;
+                    confirmationPromise.then((d) => { decision = d; });
+
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'recheck' } });
+                    await flush();
+
+                    expect(decision, 'must still be pending - a mismatch must not resolve the pause').to.be.undefined;
+                    expect(wlAdapter.writeLearnPaused, 'stays paused, now carrying what is still different').to.deep.equal(
+                        { index: 0, total: 1, item, itemReport, recheckChanges: stillDiffering });
+                    expect(wlAdapter.log.warn.calledWithMatch(
+                        /write-learn: "Heizkreis-C\.Betriebsart" still differs from its baseline after the manual correction.*Heizkreis-X\.Unrelated/
+                    )).to.be.true;
+
+                    // the person can still try continue/abort/recheck again afterwards - confirm "continue" still works
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb3', message: { action: 'continue' } });
+                    await flush();
+                    expect(decision).to.equal('continue');
+                    expect(wlAdapter.writeLearnPaused).to.be.null;
+                });
+
+                it('on "recheck", leaves the pause untouched and logs a warning if recheck() itself rejects', async () => {
+                    runWriteLearnTestStub.returns(new Promise(() => { }));
+                    buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                    wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                    const opts = runWriteLearnTestStub.firstCall.args[4];
+                    const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                    const itemReport = { item, outcome: 'collision', tests: [{ testValue: 1, outcome: 'collision', restored: false, changes: [] }] };
+                    const recheck = sinon.stub().rejects(new Error('a scan is already running'));
+                    const confirmationPromise = opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport, recheck });
+                    let decision;
+                    confirmationPromise.then((d) => { decision = d; });
+
+                    const pausedBeforeRecheck = wlAdapter.writeLearnPaused;
+                    wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'recheck' } });
+                    await flush();
+
+                    expect(decision, 'a failed recheck must not resolve the pause').to.be.undefined;
+                    expect(wlAdapter.writeLearnPaused, 'left exactly as it was before the failed recheck').to.deep.equal(pausedBeforeRecheck);
+                    expect(wlAdapter.log.warn.calledWithMatch(/write-learn: re-check of "Heizkreis-C\.Betriebsart" failed: a scan is already running/)).to.be.true;
+                });
             });
         });
 

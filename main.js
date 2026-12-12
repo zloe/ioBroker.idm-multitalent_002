@@ -96,15 +96,21 @@ class IdmMultitalent002 extends utils.Adapter {
         // 'confirmed'/'no-effect'. While this is non-null, the run itself is paused (the awaited
         // callback simply hasn't resolved yet) - handleGetWriteLearnProgressMessage() reports it so
         // the admin page can show it immediately, right in the middle of a still-"running" poll,
-        // rather than only finding out once the whole run eventually finishes. Cleared again by
-        // handleContinueWriteLearnTestMessage() (or the next handleStartWriteLearnTestMessage()).
-        /** @type {{ index: number, total: number, item: object, itemReport: object } | null} */
+        // rather than only finding out once the whole run eventually finishes. `recheckChanges` is
+        // only set after a `{action: 'recheck'}` found the item STILL different from its own
+        // baseline (see handleContinueWriteLearnTestMessage()) - the admin page shows this, when
+        // present, instead of the original itemReport's own change list, since it reflects what is
+        // actually still wrong right now, possibly after one or more manual corrections at the
+        // panel. Cleared again by handleContinueWriteLearnTestMessage() (or the next
+        // handleStartWriteLearnTestMessage()).
+        /** @type {{ index: number, total: number, item: object, itemReport: object, recheckChanges?: object[] } | null} */
         this.writeLearnPaused = null;
         // The resolve function of the Promise runWriteLearnTest() is currently awaiting while
-        // this.writeLearnPaused is set - called (with 'continue' or 'abort') by
-        // handleContinueWriteLearnTestMessage() once the admin page reports what the person chose.
-        // null whenever writeLearnPaused is null.
-        /** @type {((decision: 'continue' | 'abort') => void) | null} */
+        // this.writeLearnPaused is set - called by handleContinueWriteLearnTestMessage() once the
+        // admin page reports what the person chose. 'recheck' does not necessarily resolve anything
+        // (see its own handling in handleStartWriteLearnTestMessage()) - only 'continue'/'abort' end
+        // the pause for sure. null whenever writeLearnPaused is null.
+        /** @type {((decision: 'continue' | 'abort' | 'recheck') => void) | null} */
         this.writeLearnConfirmResolve = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
@@ -699,9 +705,45 @@ class IdmMultitalent002 extends utils.Adapter {
                 this.log.warn('write-learn: paused after "' + p.item.label + '" (function ' + p.item.function +
                     ') - waiting for confirmation in the admin UI before testing the next field (' +
                     (p.index + 2) + '/' + p.total + ')');
+                this.writeLearnPaused = { index: p.index, total: p.total, item: p.item, itemReport: p.itemReport };
                 return new Promise((resolve) => {
-                    this.writeLearnPaused = { index: p.index, total: p.total, item: p.item, itemReport: p.itemReport };
-                    this.writeLearnConfirmResolve = (decision) => {
+                    // Handles every message handleContinueWriteLearnTestMessage() forwards here
+                    // while this field is paused - there can be any number of them, not just one:
+                    // 'recheck' asks p.recheck() (a pure read-only re-scan against this item's own
+                    // baseline - see runWriteLearnTest()'s own comment on it) whether the person has
+                    // since fixed the mismatch by hand at the physical panel, and - as long as it
+                    // still finds something different - keeps this Promise pending and simply
+                    // updates this.writeLearnPaused with what's still wrong, so the admin page can
+                    // show that and ask again, as many times as it takes. Only 'continue'/'abort'
+                    // actually resolve this Promise and let the run move on.
+                    const handleDecision = async (decision) => {
+                        if (decision === 'recheck') {
+                            this.log.info('write-learn: re-checking "' + p.item.label +
+                                '" against its baseline after a manual correction at the panel...');
+                            let stillDiffering;
+                            try {
+                                stillDiffering = await p.recheck();
+                            } catch (e) {
+                                // Leave the pause exactly as it was and let the person try again
+                                // (or pick continue/abort instead) - most likely cause is a scan
+                                // already in progress from a second, overlapping click.
+                                this.log.warn('write-learn: re-check of "' + p.item.label + '" failed: ' + String((e && e.message) || e));
+                                return;
+                            }
+                            if (stillDiffering.length === 0) {
+                                this.log.info('write-learn: "' + p.item.label + '" now matches its baseline again after the manual correction - continuing');
+                                this.writeLearnPaused = null;
+                                this.writeLearnConfirmResolve = null;
+                                resolve('continue');
+                            } else {
+                                this.log.warn('write-learn: "' + p.item.label + '" still differs from its baseline after the manual correction: ' +
+                                    changesToLogText(stillDiffering));
+                                this.writeLearnPaused = { index: p.index, total: p.total, item: p.item, itemReport: p.itemReport, recheckChanges: stillDiffering };
+                                // Still paused - this.writeLearnConfirmResolve stays set to this same
+                                // function, waiting for whatever the person tries next.
+                            }
+                            return;
+                        }
                         this.writeLearnPaused = null;
                         this.writeLearnConfirmResolve = null;
                         if (decision === 'abort') {
@@ -713,6 +755,7 @@ class IdmMultitalent002 extends utils.Adapter {
                         }
                         resolve(decision);
                     };
+                    this.writeLearnConfirmResolve = handleDecision;
                 });
             },
         }).then(report => {
@@ -770,11 +813,16 @@ class IdmMultitalent002 extends utils.Adapter {
     }
 
     /**
-     * Resolves the pause a run is currently sitting in (see handleStartWriteLearnTestMessage()'s
-     * onNeedsConfirmation callback / this.writeLearnPaused) once the admin page reports what the
-     * person chose for the field that needed attention: `{ action: 'continue' }` to test the next
-     * field, or `{ action: 'abort' }` to stop the run here and leave every remaining field
-     * untested. Anything else in `action` is treated as 'continue', same as leaving it out.
+     * Resolves (or, for 'recheck', possibly just updates) the pause a run is currently sitting in
+     * (see handleStartWriteLearnTestMessage()'s onNeedsConfirmation callback / this.writeLearnPaused)
+     * once the admin page reports what the person chose for the field that needed attention:
+     * `{ action: 'continue' }` to test the next field as-is, `{ action: 'abort' }` to stop the run
+     * here and leave every remaining field untested, or `{ action: 'recheck' }` - "I just corrected
+     * it by hand at the physical panel" - which re-scans and compares against this item's own
+     * baseline without resolving anything: if it now matches, the run continues on its own exactly
+     * as 'continue' would; if not, this.writeLearnPaused is updated with what's STILL different and
+     * the run stays paused, waiting for whatever the person tries next (recheck again, continue
+     * anyway, or abort). Anything else in `action` is treated as 'continue', same as leaving it out.
      * @param {ioBroker.Message} obj
      */
     handleContinueWriteLearnTestMessage(obj) {
@@ -783,7 +831,7 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         const message = obj.message && typeof obj.message === 'object' ? obj.message : {};
-        const decision = message.action === 'abort' ? 'abort' : 'continue';
+        const decision = message.action === 'abort' ? 'abort' : message.action === 'recheck' ? 'recheck' : 'continue';
         this.writeLearnConfirmResolve(decision);
         if (obj.callback) this.sendTo(obj.from, obj.command, { ok: true }, obj.callback);
     }
