@@ -50,21 +50,33 @@ jobs:
       # windows-latest runs are regularly 5-8x slower than ubuntu-latest/macos-latest for the exact
       # same npm install + test suite (seen live: ~45s-1m13s on Linux/macOS vs. 4m10s-4m38s on
       # Windows, for identical node-version x os matrix entries). The GitHub-hosted runner hardware
-      # itself is comparable across OSes; the gap is almost entirely Windows Defender's real-time
-      # scanner inspecting every one of the many thousands of small files npm install writes to
-      # node_modules, plus general Windows process-spawn/NTFS overhead. Excluding the workspace and
-      # the node/npm processes from real-time scanning is the standard, widely-used fix for this on
-      # GitHub Actions Windows runners (which run with admin rights, so Add-MpPreference works with
-      # no extra elevation) - safe here since this is a throwaway per-job CI VM, not a persistent
-      # machine, and the exclusion only ever applies within that one job's lifetime.
-      - name: Exclude workspace from Windows Defender real-time scanning
+      # itself is comparable across OSes (same 4 vCPU/16GB spec for both, per GitHub's own runner
+      # docs) - the gap is believed to be almost entirely Windows Defender's real-time scanner
+      # inspecting every one of the many thousands of small files npm install writes to node_modules.
+      #
+      # 2026-12-13: the previous attempt here (path exclusions for the workspace/npm-cache plus
+      # -ExclusionProcess for node.exe/npm.exe) did NOT measurably help (Klaus: still ~4m30s-4m38s).
+      # Research turned up a likely reason the exclusions alone weren't enough: per Microsoft's own
+      # docs, -ExclusionProcess only ever applies to real-time protection and does NOT exclude the
+      # files that process touches - "to exclude the processes [i.e. their files], use an Excluded
+      # paths exclusion" instead (https://learn.microsoft.com/en-us/defender-endpoint/configure-exclusions-microsoft-defender-antivirus).
+      # So -ExclusionProcess "node.exe"/"npm.exe" above was very likely a no-op for exactly the file
+      # I/O we were trying to speed up. This revision instead fully disables Defender's real-time
+      # monitoring outright for the rest of the job - the stronger, unambiguous version of the same
+      # trick, safe here since this is a throwaway per-job CI VM (GitHub's hosted Windows runners run
+      # as admin with UAC disabled, so no extra elevation is needed) - and logs the resulting
+      # Get-MpPreference state right after, so the next slow run's own log shows directly whether
+      # this actually took effect, instead of needing that guessed at from the outside again.
+      - name: Disable Windows Defender real-time scanning for this job
         if: runner.os == 'Windows'
         shell: powershell
         run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
           Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE"
           Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\npm-cache"
-          Add-MpPreference -ExclusionProcess "node.exe"
-          Add-MpPreference -ExclusionProcess "npm.exe"
+          Write-Host "--- Defender state after disabling real-time monitoring ---"
+          Get-MpPreference | Select-Object DisableRealtimeMonitoring, ExclusionPath, ExclusionProcess | Format-List
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled | Format-List
 
       - uses: ioBroker/testing-action-adapter@v1
         with:
