@@ -250,6 +250,36 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.19 (2026-12-13)
+* (zloe) found and fixed a fundamental bug in `IdmSession#scanDataBlocks()` ("Scan data blocks" in
+  the admin UI, and the primitive both write-learn mode and read-verify mode are built on): a
+  scanned block's raw bytes still included the protocol's own 4-byte reply header (`"01F2"` +
+  status + block-id), which normal live polling has always stripped (`interpret_data()`'s
+  `data.slice(8)`) before decoding - so every field offset read from a scan landed 4 bytes too far
+  into the data. Found via Klaus' read-verify test of `Warmwasser.Sollwert`: "Capture Baseline"
+  itself decoded to 768 right after the normal polling table correctly showed 44, with the real
+  `2C 00` (=44) bytes sitting exactly 4 bytes further into the very same raw string. This also
+  finally explains the long-standing `-3583` anomaly from several earlier, unrelated
+  investigations in this changelog: it's simply the header's own fixed first two bytes (`01F2`),
+  decoded as if they were a field. Fixed at the source in `lib/idm-session.js`
+  (`recordBlockScanResult('ok', received_data.slice(8))`), so "Scan data blocks" now shows exactly
+  the same payload bytes normal polling decodes - no more header noise to account for by hand.
+* (zloe) because this bug was present throughout 2.4.13's, 2.4.15's and 2.4.18's own field-position
+  diagnoses on S_H726100 (all three were "confirmed" via exactly this scan/write-learn mechanism),
+  every offset those diagnoses reported was itself 4 bytes too high. Correcting for that lands each
+  one exactly back on this firmware's original, vendor-declared position - a precise match for two
+  independent fields, which is strong (though, given an unresolved inconsistency in 2.4.13's own
+  original write-learn narrative, not airtight) evidence that all three were misdiagnoses of this
+  same bug. Reverted `lib/datablocks/S_H726100.json`'s block 04 definition back to its original,
+  pre-2.4.13 layout: `Heizkreis-C.Betriebsart` (function 72) is a 2-byte field at offset 37-38
+  again (matching EVR752101/idm750100, not the 1-byte offset-0 or offset-41 positions 2.4.13 and
+  2.4.18 each moved it to), and `Heizkreis-C.Raumeinfluss`/`Heizkreis-D.Raumeinfluss` (functions
+  78/79) are back at offset 47/48 with `Heizkreis-D.Absenkfaktor` (function 81) restored as a
+  2-byte field at offset 51-52 (undoing 2.4.15's removal of it). If you have an S_H726100 control,
+  please re-check these fields with a fresh panel-driven before/after "Scan data blocks" test now
+  that the tool is fixed, for a fully independent reconfirmation that doesn't depend on this
+  after-the-fact correction.
+
 ### 2.4.18 (2026-12-13)
 * (zloe) the write-learn table (both the live view and the downloaded report) now has its own
   "Status" column instead of a pending/"testing now..." row swallowing the rest of the row via
