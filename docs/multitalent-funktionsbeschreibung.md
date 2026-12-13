@@ -272,3 +272,17 @@ Werten verglichen:
   nur lesend über den Blockscan sichtbar). Bevor das auf `writable: true` umgestellt wird, muss
   das über den eingebauten Schreib-Lern-Mechanismus (Testwert schreiben, per Scan verifizieren,
   zurücksetzen) noch verifiziert werden - offener Folgeschritt.
+
+  **Nachtrag (13. Dezember 2026) - `Heizkreis-C/D.Raumeinfluss` (Funktion 78/79) selbst, nicht zu
+  verwechseln mit `RaumeinflussAuf` oben:** Klaus' erster Schreib-Lern-Lauf auf Heizkreis C/D nach
+  dem Header-Strip-Fix (siehe `idm-session.js`-Regressionstest) zeigte für beide Felder
+  "no-effect" - keine Byte-Änderung irgendwo im kompletten Scan, obwohl Funktions-Id und
+  Byte-Position (Offset 47/48 in Block 04) beide mit hoher Sicherheit korrekt sind: genau dieses
+  Feld war eine der drei 2.4.13/2.4.15/2.4.18-"Korrekturen", die wegen des Header-Bugs revertiert
+  wurden, und die damals bei Rohoffset 51/52 beobachtete Änderung entspricht nach Abzug des
+  4-Byte-Headers exakt Offset 47/48 - der jetzigen, korrekten Position. Klaus hat die eigentliche
+  Ursache selbst gefunden: ist weder `RaumeinflussVon` noch `RaumeinflussAuf` für den jeweiligen
+  Heizkreis konfiguriert (beide auf "aus"/"kein Einfluss"), fällt `Raumeinfluss` firmwareseitig
+  sofort wieder von "ein" auf "aus" zurück, bevor ein nachfolgender Scan es überhaupt sehen kann -
+  kein Mapping-Fehler, sondern eine Sperre der Steuerung selbst. Kein Code-Fix nötig; Funktions-Id
+  und Byte-Position bleiben unverändert.

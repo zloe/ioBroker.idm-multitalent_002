@@ -1,0 +1,173 @@
+{
+    "version": "S_H726100",
+    "datapoints": [
+        {
+            "statename": "Heizkreis-A.Betriebsart",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Betriebsart",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Warmwasser.Sollwert",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.Nenntemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.Spartemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizung.Aussentemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.Kennlinie",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.Raumtemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.SollVorlauftemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-A.Vorlauftemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Vorlauftemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Waermepumpe.Vorlauftemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Waermepumpe.Ruecklauftemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Warmwasser.Betriebsart",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Warmwasser.Speichertemperatur",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Status.Relais01-SolePumpe",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Status.Relais02-WP-Stufe-1",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Status.Triac3-Pumpe-HK-A",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.Fuehlerdefekt",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.Hochdruckwarnung",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.Niederdruckwarnung",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.SpreizungZuHoch",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.Thermorelais",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Stoerungen.VerhaeltnisStundenImpulse",
+            "read": true,
+            "write": false,
+            "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
+            "confirmedAt": "2026-12-13"
+        }
+    ]
+}
