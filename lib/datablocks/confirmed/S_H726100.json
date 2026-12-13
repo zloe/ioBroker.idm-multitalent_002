@@ -168,6 +168,167 @@
             "write": false,
             "confirmedBy": "Klaus' eigene ioBroker-Skripte, produktiv im Einsatz",
             "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Betriebsart",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Betriebsart",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Konstanttemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Konstanttemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Maximaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Maximaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Minimaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Minimaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Spartemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Spartemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.AnteilRaumeinfluss",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.AnteilRaumeinfluss",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.RaumeinflussVon",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.RaumeinflussVon",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-C.Nenntemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-D.Nenntemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Maximaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Nenntemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Spartemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Minimaltemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.AnteilRaumeinfluss",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.RaumeinflussVon",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
+        },
+        {
+            "statename": "Heizkreis-B.Konstanttemperatur",
+            "read": true,
+            "write": true,
+            "confirmedBy": "Schreib-Lern-Test (13. Dezember 2026) - Testwert geschrieben, Effekt per Vollscan verifiziert, zurueckgesetzt; Funktions-Id und Byte-Position bestaetigt",
+            "confirmedAt": "2026-12-13"
         }
     ]
 }

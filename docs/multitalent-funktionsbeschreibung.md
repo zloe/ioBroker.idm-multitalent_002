@@ -286,3 +286,12 @@ Werten verglichen:
   sofort wieder von "ein" auf "aus" zurück, bevor ein nachfolgender Scan es überhaupt sehen kann -
   kein Mapping-Fehler, sondern eine Sperre der Steuerung selbst. Kein Code-Fix nötig; Funktions-Id
   und Byte-Position bleiben unverändert.
+
+  Der vollständige Schreib-Lern-Lauf vom selben Tag (23 von 24 getesteten Heizkreis-B/C/D-Feldern,
+  siehe `lib/datablocks/confirmed/S_H726100.json`) bestätigt das: `Heizkreis-B.Raumeinfluss`
+  (Funktion 22) zeigte dasselbe "no-effect"-Ergebnis wie C und D - konsistent mit Heizkreis B's
+  eigenem, bereits oben dokumentiertem `RaumeinflussVon`-Wert "kein Raumfühler" zum Zeitpunkt des
+  Tests. Jedes andere getestete Feld (Betriebsart, Konstant-/Maximal-/Minimal-/Spartemperatur,
+  AnteilRaumeinfluss, RaumeinflussVon, Nenntemperatur, auf B wie auf C/D) kam sauber als
+  "confirmed" zurück - die einzige Ausnahme im ganzen Lauf ist die plausibel erklärte
+  `Raumeinfluss`-Selbstsperre selbst.
