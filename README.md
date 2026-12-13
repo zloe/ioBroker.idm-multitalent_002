@@ -250,6 +250,33 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.15 (2026-12-13)
+* (zloe) fixed a second register-mapping bug on S_H726100, found the same way as 2.4.13's and
+  visible immediately thanks to 2.4.14's new offset display: Klaus's write-learn tests of
+  `Heizkreis-C.Raumeinfluss` (function 78, test value 1) and `Heizkreis-D.Raumeinfluss` (function 79,
+  test value 1) each produced a byte-for-byte matching change at offset 51/52 of data block 04 - the
+  low and high byte of what was declared as the single 2-byte `Heizkreis-D.Absenkfaktor` field
+  (function 81) - while the fields' own declared offsets (47/48) showed no change at all. Moved
+  `Heizkreis-C.Raumeinfluss`/`Heizkreis-D.Raumeinfluss` to their confirmed real position (offset
+  51/52, one byte each) and marked the old offsets 47/48 unconfirmed, following the same pattern as
+  2.4.13's fix. `Heizkreis-D.Absenkfaktor` (function 81) no longer has a confirmed position in this
+  firmware - its old slot was never really its own, and this round of testing didn't pin down where
+  it actually lives, so it's left undeclared rather than guessed at; needs its own live test.
+  `Heizkreis-C.Betriebsart` (function 72) was also re-tested this round (test value 0, outcome
+  no-effect, no stray changes anywhere) - confirms 2.4.13's fix is holding. A third field under test,
+  `Heizkreis-D.Betriebsart` (function 73, test value 1), came back `unknown-collision` too, but with
+  changes only in two blocks that have no field definitions at all in that byte range (block 07/0C
+  "undocumented trailing bytes") and none at its own declared offset 39 - inconclusive from this test
+  alone (block 0C's single-byte drift looks like unrelated background noise, already present in
+  2.4.13's original test too; block 07's two flipped bytes could be a real side effect of changing a
+  Betriebsart rather than a mapping bug). Left as-is pending a clearer test.
+* (zloe) CI: excluded the workspace, npm cache, and node/npm processes from Windows Defender's
+  real-time scanning in the `adapter-tests` GitHub Actions job. Windows runs were taking 4-5x longer
+  than the identical Linux/macOS runs (4m10s-4m38s vs. 42s-1m13s, observed live) for what should be
+  comparable hardware - almost entirely Defender re-scanning every file `npm install` writes into
+  node_modules, plus general Windows process/filesystem overhead. No change to what's tested, only
+  how fast Windows gets there.
+
 ### 2.4.14 (2026-12-13)
 * (zloe) write-learn and read-check reports now show the exact byte offset alongside every changed
   field, not just its name/function. Needed this chasing a confusing follow-up to 2.4.13's
