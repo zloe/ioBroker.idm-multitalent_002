@@ -250,6 +250,26 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.21 (2026-12-13)
+* (zloe) split the combined `heizkreis-bcd-kuehlung` write-learn preset: it now covers only
+  `Heizkreis-[BCD].*` (still fully safe - these circuits don't physically exist on Klaus' unit).
+  `Kuehlung-[AB].*` moved out into its own, clearly-labelled `kuehlung-ab` preset after the same-day
+  write-learn run (see the 2.4.20 entry above) turned up a real side effect: testing
+  `Kuehlung-A.Freigabe` landed, unrestored, on the real, in-use `Heizung.SchichttrennplatteVorhanden`
+  field. Klaus checked the physical panel by hand afterwards and confirmed that setting is still
+  correct, so no lasting harm, but the preset is no longer presented as side-effect-free.
+* (zloe) documented a likely root cause in
+  [`docs/multitalent-funktionsbeschreibung.md`](docs/multitalent-funktionsbeschreibung.md): comparing
+  `S_H726100.json`'s data block 08 against the older, 4-circuit-capable `idm711100.json`/
+  `idm712100.json` shows an extra, never-identified padding byte at offset 3 that shifts every
+  Kuehlung-A/B field one byte downstream relative to those two files, while the function ids
+  themselves (45, 46, 47, 49, 61, 68, 69) are identical and consistent across all three. Deliberately
+  left unfixed: the collision run tested several fields back-to-back, so a result after an
+  unrestored field can be a downstream artifact rather than an isolated measurement, and Klaus' unit
+  can't actually cool at all despite "Kühlen" being a selectable `Betriebsart` and has no visible
+  Kühlung settings on its own control panel - there's no live reference to check a fix against until
+  he can test it properly in summer.
+
 ### 2.4.20 (2026-12-13)
 * (zloe) added a third write-learn preset, `heizkreis-a-remaining`, for Heizkreis-A - Klaus' own
   real, physically installed circuit, unlike B/C/D/Kuehlung-A/B which are all physically absent on
