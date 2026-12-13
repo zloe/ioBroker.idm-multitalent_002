@@ -295,3 +295,32 @@ Werten verglichen:
   AnteilRaumeinfluss, RaumeinflussVon, Nenntemperatur, auf B wie auf C/D) kam sauber als
   "confirmed" zurück - die einzige Ausnahme im ganzen Lauf ist die plausibel erklärte
   `Raumeinfluss`-Selbstsperre selbst.
+
+- **Kühlung A/B (13. Dezember 2026) - nicht folgenlos, Test auf den Sommer verschoben:** derselbe
+  Lauf hat auch `Kuehlung-A.Freigabe`/`Schaltdifferenz`/`Minimaltemperatur` und
+  `Kuehlung-B.Minimaltemperatur`/`Schaltdifferenz` getestet (bisher Teil von
+  `heizkreis-bcd-kuehlung`, auf der Annahme, dass diese Kreise wie Heizkreis B/C/D physisch nicht
+  vorhanden und damit gefahrlos zu testen sind). Die B-Felder kamen beide als "no-effect" zurück -
+  plausibel dieselbe Firmware-Selbstsperre wie bei `Raumeinfluss` oben, da Kühlung B schlicht nicht
+  existiert. Die A-Felder dagegen zeigten echte, nicht zurückgesetzte Kollisionen: der Test von
+  `Kuehlung-A.Freigabe` (Funktion 45) traf `Heizung.SchichttrennplatteVorhanden` (Block 03,
+  Funktion 55) - ein reales, bei Klaus tatsächlich vorhandenes Feld, das mangels `writable: true`
+  nicht automatisch zurückgeschrieben werden konnte. Klaus hat danach von Hand am Bedienteil
+  geprüft: Schichttrennplatte stimmt, kein bleibender Schaden. Seine Anlage kann ohnehin gar nicht
+  kühlen (obwohl "Kühlen" als Betriebsart wählbar ist), und er hat am Bedienteil keinerlei
+  Kühlungs-Einstellungen gefunden - es gibt also aktuell keine Live-Referenz, gegen die sich eine
+  Korrektur verifizieren ließe.
+
+  Verglichen mit `idm711100.json`/`idm712100.json` (gleiche Funktions-Ids 45/46/47/49/61/68/69 für
+  dieselben Felder in allen drei Dateien - die Ids selbst passen also) fällt auf: `S_H726100.json`
+  hat bei Block 08 Offset 3 ein zusätzliches, nie identifiziertes Padding-Byte, das es in den
+  anderen beiden Dateien nicht gibt - dadurch rutscht ab `Kuehlung-A.Raumtemperatur` buchstäblich
+  alles um genau 1 Byte nach hinten. Ein plausibler Kandidat für die Ursache, aber bewusst NICHT
+  jetzt gefixt: der Lauf hat alle Kühlung-A-Felder direkt hintereinander getestet, und sobald das
+  erste (`Freigabe`) nicht sauber zurückgesetzt werden konnte, könnten die Ergebnisse der
+  nachfolgenden Felder (`Schaltdifferenz`, `Minimaltemperatur`) nur Folgeschaden dieses bereits
+  kaputten Zustands sein, keine unabhängigen Messungen mehr. Deshalb aus dem "sicheren"
+  `heizkreis-bcd-kuehlung`-Preset entfernt und als eigenes, deutlich als riskant markiertes
+  `kuehlung-ab`-Preset abgetrennt - Klaus will das lieber im Sommer sauber (ein Feld nach dem
+  anderen, mit vollem Vorher/Nachher-Scan wie bei RaumeinflussAuf) klären, wenn ein versehentlicher
+  Nebeneffekt an der Heizung weniger ins Gewicht fällt.
