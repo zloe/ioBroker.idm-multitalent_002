@@ -194,12 +194,21 @@
         // report (buildWriteLearnReportHtml) and the live, on-screen table (renderWriteLearnLive-
         // Table) below, so both ever show exactly one rendering of the same decoded before/after
         // values rather than two that could silently drift apart.
+        //
+        // 9 columns total (Field, Function, Status, Value before, Test value, Value after, Outcome,
+        // Changes, Restored) - the Status column exists purely to carry "pending"/"testing now..."
+        // for not-yet-finished rows (see writeLearnPendingRow below); a finished row has nothing to
+        // put there since the Outcome column already says how it went, so it's left blank. Klaus,
+        // 2026-12-13: "die seite ist noch imer unübersichtlich / ... das testing now in einer
+        // eigenen status spalte vielleicht" - this used to be a colspan over the whole rest of the
+        // row instead of its own column.
         function itemReportRows(item, itemReport) {
             var rows = [];
             if (itemReport.outcome === 'error') {
                 rows.push('<tr class="outcome-error">' +
                     '<td>' + escapeHtml(item.label) + '</td>' +
                     '<td>' + escapeHtml(item.function) + '</td>' +
+                    '<td></td>' +
                     '<td>-</td><td>-</td><td>-</td><td>error</td>' +
                     '<td colspan="2">' + escapeHtml(itemReport.error || '') + '</td>' +
                     '</tr>');
@@ -209,6 +218,7 @@
                 rows.push('<tr class="outcome-' + escapeHtml(t.outcome) + '">' +
                     '<td>' + escapeHtml(item.label) + '</td>' +
                     '<td>' + escapeHtml(item.function) + '</td>' +
+                    '<td></td>' +
                     '<td>' + escapeHtml(readVerifyFormatValue(t.valueBefore)) + '</td>' +
                     '<td>' + escapeHtml(t.testValue) + '</td>' +
                     '<td>' + escapeHtml(readVerifyFormatValue(t.valueAfter)) + '</td>' +
@@ -217,7 +227,7 @@
                     '<td>' + (t.restored ? 'yes' : 'NO') + '</td>' +
                     '</tr>');
                 if (t.restoreChanges && t.restoreChanges.length) {
-                    rows.push('<tr class="outcome-restore-mismatch"><td colspan="8"><i>still different from baseline after the restore attempt:</i><br>\n' +
+                    rows.push('<tr class="outcome-restore-mismatch"><td colspan="9"><i>still different from baseline after the restore attempt:</i><br>\n' +
                         changesToHtml(t.restoreChanges) + '</td></tr>');
                 }
             });
@@ -231,13 +241,13 @@
             (itemReport.recheckAttempts || []).forEach(function (a, idx) {
                 var when = a.at ? ' (' + escapeHtml(a.at) + ')' : '';
                 if (a.error) {
-                    rows.push('<tr class="outcome-error"><td colspan="8"><i>manual recheck attempt ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-error"><td colspan="9"><i>manual recheck attempt ' + (idx + 1) + when +
                         ' failed: </i>' + escapeHtml(a.error) + '</td></tr>');
                 } else if (a.matched) {
-                    rows.push('<tr class="outcome-confirmed"><td colspan="8"><i>manual recheck ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-confirmed"><td colspan="9"><i>manual recheck ' + (idx + 1) + when +
                         ': matches the baseline again after a manual correction at the panel - continued</i></td></tr>');
                 } else {
-                    rows.push('<tr class="outcome-unknown-collision"><td colspan="8"><i>manual recheck ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-unknown-collision"><td colspan="9"><i>manual recheck ' + (idx + 1) + when +
                         ' - still different from baseline:</i>' + changesToListHtml(a.changes) + '</td></tr>');
                 }
             });
@@ -268,7 +278,7 @@
                 'Preset: <b>' + escapeHtml(presetLabel || '') + '</b><br>\n' +
                 'Fields tested: ' + report.length + ', needing attention: ' + needAttention + '<br>\n' +
                 'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
-                '<table>\n<thead><tr><th>Field</th><th>Function</th><th>Value before</th><th>Test value</th><th>Value after</th><th>Outcome</th><th>Changes</th><th>Restored</th></tr></thead>\n<tbody>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Function</th><th>Status</th><th>Value before</th><th>Test value</th><th>Value after</th><th>Outcome</th><th>Changes</th><th>Restored</th></tr></thead>\n<tbody>\n' +
                 rows.join('\n') + '\n</tbody>\n</table>\n' +
                 '<p>Any outcome other than "confirmed"/"no-effect" should be checked manually at the physical panel before relying on that field.</p>\n' +
                 '</body>\n</html>\n';
@@ -277,11 +287,20 @@
         // One row for a field that hasn't finished testing yet - either still waiting its turn
         // ("pending") or the one currently being tested ("testing now..."), rendered the same
         // width as a finished row (itemReportRows() above) so the table doesn't jump around as
-        // rows switch from this placeholder to their real outcome.
-        function writeLearnPendingRow(item, statusText, cssClass) {
+        // rows switch from this placeholder to their real outcome. statusText now gets its own
+        // column instead of swallowing the rest of the row via colspan, and valueBefore - when
+        // known already, from onInitialValues/getWriteLearnProgress's initialValues - is shown
+        // right away rather than waiting for this item's own turn to start. Klaus, 2026-12-13:
+        // "value before kann ja gleich angezeigt werden und das testing now in einer eigenen
+        // status spalte vielleicht".
+        function writeLearnPendingRow(item, statusText, cssClass, valueBefore) {
+            var valueBeforeHtml = (valueBefore === null || valueBefore === undefined)
+                ? '-' : escapeHtml(readVerifyFormatValue(valueBefore));
             return '<tr class="' + cssClass + '"><td>' + escapeHtml(item.label) + '</td>' +
                 '<td>' + escapeHtml(item.function) + '</td>' +
-                '<td colspan="6"><i>' + escapeHtml(statusText) + '</i></td></tr>';
+                '<td><i>' + escapeHtml(statusText) + '</i></td>' +
+                '<td>' + valueBeforeHtml + '</td>' +
+                '<td colspan="4">-</td></tr>';
         }
 
         // Renders the FULL field list every time this is called: every item already finished
@@ -292,7 +311,14 @@
         // run is going, which fields have already been tested and whether each one succeeded -
         // not just a single "Testing field X (12/32)..." status line - per his feedback that the
         // old single-line status wasn't übersichtlich (clear/at-a-glance) enough.
-        function renderWriteLearnLiveTable(items, completed, currentIndex, running) {
+        //
+        // initialValues is getWriteLearnProgress's initialValues array (same order as items,
+        // {label, function, currentValue} per entry, set once up front by write-learn.js's
+        // onInitialValues before the very first item is even tested) - absent/empty for the very
+        // first render right after startWriteLearnTest, before the first one-second poll has come
+        // back yet, in which case every not-yet-finished row just shows "-" for Value before,
+        // exactly as before.
+        function renderWriteLearnLiveTable(items, completed, currentIndex, running, initialValues) {
             var $table = $('#writeLearnLiveTable');
             var rows = [];
             items.forEach(function (item, idx) {
@@ -300,11 +326,12 @@
                     rows = rows.concat(itemReportRows(item, completed[idx]));
                     return;
                 }
+                var valueBefore = (initialValues && initialValues[idx]) ? initialValues[idx].currentValue : null;
                 if (running && idx === currentIndex) {
-                    rows.push(writeLearnPendingRow(item, _('testing now...'), 'outcome-testing'));
+                    rows.push(writeLearnPendingRow(item, _('testing now...'), 'outcome-testing', valueBefore));
                     return;
                 }
-                rows.push(writeLearnPendingRow(item, _('pending'), 'outcome-pending'));
+                rows.push(writeLearnPendingRow(item, _('pending'), 'outcome-pending', valueBefore));
             });
             $table.find('tbody').html(rows.join('\n'));
             $table.show();
@@ -408,8 +435,9 @@
             }
             // Full field list, drawn as "pending" right away - before even the first one has
             // started - so Klaus sees the whole scope of the run immediately, not just the one
-            // field the status line happens to be on.
-            renderWriteLearnLiveTable(start.items, [], 0, true);
+            // field the status line happens to be on. No initialValues yet at this point (the
+            // first poll hasn't happened), so Value before just shows "-" for one tick.
+            renderWriteLearnLiveTable(start.items, [], 0, true, []);
 
             var progress;
             for (; ;) {
@@ -421,7 +449,7 @@
                     return;
                 }
                 if (progress.running) {
-                    renderWriteLearnLiveTable(start.items, progress.completed || [], progress.index, true);
+                    renderWriteLearnLiveTable(start.items, progress.completed || [], progress.index, true, progress.initialValues);
                     if (progress.paused) {
                         // Paused right here, mid-run, waiting on the admin page - see
                         // renderWriteLearnPausedBanner()'s own comment. Deliberately replaces the
@@ -461,7 +489,7 @@
             }
             var version = progress.version;
             var report = progress.report;
-            renderWriteLearnLiveTable(start.items, report, report.length, false);
+            renderWriteLearnLiveTable(start.items, report, report.length, false, progress.initialValues);
             var needAttention = report.filter(function (r) {
                 return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
             }).length;
@@ -1122,6 +1150,7 @@
                             <tr>
                                 <th class="translate">Field</th>
                                 <th class="translate">Function</th>
+                                <th class="translate">Status</th>
                                 <th class="translate">Value before</th>
                                 <th class="translate">Test value</th>
                                 <th class="translate">Value after</th>

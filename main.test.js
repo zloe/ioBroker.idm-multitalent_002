@@ -941,6 +941,106 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     expect(wlAdapter.writeLearnPaused, 'left exactly as it was before the failed recheck').to.deep.equal(pausedBeforeRecheck);
                     expect(wlAdapter.log.warn.calledWithMatch(/write-learn: re-check of "Heizkreis-C\.Betriebsart" failed: a scan is already running/)).to.be.true;
                 });
+
+                describe('keepalive ping while paused - see idm-session.js\'s "totally silent connection" watchdog', () => {
+                    // Klaus, 2026-12-13, after a long pause for confirmation: the connection to the
+                    // heat pump dropped on its own (idm-session.js's reconnect-timer watchdog, only
+                    // ever reset by actually receiving data - and nothing at all is sent while
+                    // write-learn holds session.writeLearnActive and is just sitting here waiting
+                    // on a person), and the very next field then failed with "not connected to the
+                    // heat pump control" - "kann sein, dass wir da in ein timeout laufen wenn ich zu
+                    // lange warte um da beim write test was zu bestätigen". These tests cover the
+                    // fix: a background ping, read-only, on an interval comfortably under
+                    // this.config.reconnectinterval (90s here, configured in this describe's own
+                    // beforeEach), for as long as the pause lasts.
+
+                    it('pings a known data block on an interval while paused, and stops once the pause resolves', async () => {
+                        sinon.stub(wlAdapter.idm, 'getSensorDataBlocks').returns(['07']);
+                        wlSession.scanDataBlocks = sinon.stub().resolves([]);
+                        runWriteLearnTestStub.returns(new Promise(() => { }));
+                        buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                        wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                        const opts = runWriteLearnTestStub.firstCall.args[4];
+                        const item = { label: 'Heizkreis-C.Betriebsart', function: 34 };
+                        const itemReport = { item, outcome: 'error', error: 'boom' };
+                        opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport });
+
+                        expect(wlSession.scanDataBlocks.called, 'nothing yet - the interval has not fired').to.be.false;
+                        await clock.tickAsync(45000); // half of reconnectinterval (90s)
+                        expect(wlSession.scanDataBlocks.calledOnceWith(['07'], { quiet: true })).to.be.true;
+                        await clock.tickAsync(45000);
+                        expect(wlSession.scanDataBlocks.calledTwice).to.be.true;
+
+                        wlAdapter.onMessage({ command: 'continueWriteLearnTest', from: 'admin.0', callback: 'cb2', message: { action: 'continue' } });
+                        await flush();
+                        await clock.tickAsync(200000); // far past another interval - must not ping again
+                        expect(wlSession.scanDataBlocks.calledTwice, 'must stop once the pause is over').to.be.true;
+                    });
+
+                    it('prefers a sensor data block over a settings block for the ping', async () => {
+                        sinon.stub(wlAdapter.idm, 'getSensorDataBlocks').returns(['0B']);
+                        sinon.stub(wlAdapter.idm, 'getDataBlocks').returns(['00', '01', '0B']);
+                        wlSession.scanDataBlocks = sinon.stub().resolves([]);
+                        runWriteLearnTestStub.returns(new Promise(() => { }));
+                        buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                        wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                        const opts = runWriteLearnTestStub.firstCall.args[4];
+                        const item = { label: 'A', function: 1 };
+                        opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport: { item, outcome: 'error' } });
+
+                        await clock.tickAsync(45000);
+                        expect(wlSession.scanDataBlocks.calledOnceWith(['0B'], { quiet: true })).to.be.true;
+                    });
+
+                    it('falls back to any known data block when the firmware has no sensor blocks declared', async () => {
+                        sinon.stub(wlAdapter.idm, 'getSensorDataBlocks').returns([]);
+                        sinon.stub(wlAdapter.idm, 'getDataBlocks').returns(['00', '01']);
+                        wlSession.scanDataBlocks = sinon.stub().resolves([]);
+                        runWriteLearnTestStub.returns(new Promise(() => { }));
+                        buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                        wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                        const opts = runWriteLearnTestStub.firstCall.args[4];
+                        const item = { label: 'A', function: 1 };
+                        opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport: { item, outcome: 'error' } });
+
+                        await clock.tickAsync(45000);
+                        expect(wlSession.scanDataBlocks.calledOnceWith(['00'], { quiet: true })).to.be.true;
+                    });
+
+                    it('never starts the ping at all if no data blocks are known for this firmware', async () => {
+                        sinon.stub(wlAdapter.idm, 'getSensorDataBlocks').returns([]);
+                        sinon.stub(wlAdapter.idm, 'getDataBlocks').returns([]);
+                        wlSession.scanDataBlocks = sinon.stub().resolves([]);
+                        runWriteLearnTestStub.returns(new Promise(() => { }));
+                        buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                        wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                        const opts = runWriteLearnTestStub.firstCall.args[4];
+                        const item = { label: 'A', function: 1 };
+                        opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport: { item, outcome: 'error' } });
+
+                        await clock.tickAsync(200000);
+                        expect(wlSession.scanDataBlocks.called).to.be.false;
+                    });
+
+                    it('does not throw and just logs at debug when the ping itself fails (e.g. already reconnecting)', async () => {
+                        sinon.stub(wlAdapter.idm, 'getSensorDataBlocks').returns(['07']);
+                        wlSession.scanDataBlocks = sinon.stub().rejects(new Error('not connected to the heat pump control'));
+                        runWriteLearnTestStub.returns(new Promise(() => { }));
+                        buildPresetStub.returns([{ label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 }]);
+                        wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+
+                        const opts = runWriteLearnTestStub.firstCall.args[4];
+                        const item = { label: 'A', function: 1 };
+                        opts.onNeedsConfirmation({ index: 0, total: 1, item, itemReport: { item, outcome: 'error' } });
+
+                        await clock.tickAsync(45000);
+                        expect(wlAdapter.log.debug.calledWithMatch(/write-learn: keepalive ping while paused failed \(harmless\): not connected to the heat pump control/)).to.be.true;
+                    });
+                });
             });
         });
 
@@ -963,7 +1063,26 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: true, index: 1, total: 2, label: 'B', completed: [], paused: null }, 'cb2')).to.be.true;
+                    { running: true, index: 1, total: 2, label: 'B', completed: [], paused: null, initialValues: [] }, 'cb2')).to.be.true;
+            });
+
+            it('reports every item\'s own current value from onInitialValues, as soon as it fires - before the first item is even tested', () => {
+                // Klaus, 2026-12-13: "value before kann ja gleich angezeigt werden".
+                const items = [
+                    { label: 'A', function: 1, length: 1, factor: 1, testDelta: 1 },
+                    { label: 'B', function: 2, length: 1, factor: 1, testDelta: 1 },
+                ];
+                buildPresetStub.returns(items);
+                runWriteLearnTestStub.callsFake((_session, _idm, _version, _items, opts) => {
+                    opts.onInitialValues([{ item: items[0], currentValue: 3 }, { item: items[1], currentValue: null }]);
+                    return new Promise(() => { });
+                });
+                wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
+                wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
+                expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress', sinon.match({
+                    running: true,
+                    initialValues: [{ label: 'A', function: 1, currentValue: 3 }, { label: 'B', function: 2, currentValue: null }],
+                }), 'cb2')).to.be.true;
             });
 
             it('reports completed so far (each with its full itemReport) alongside the item currently in progress', () => {
@@ -982,7 +1101,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 wlAdapter.onMessage({ command: 'startWriteLearnTest', from: 'admin.0', callback: 'cb1', message: { preset: 'heizkreis-bcd-kuehlung', confirmation: 'iDM' } });
                 wlAdapter.onMessage({ command: 'getWriteLearnProgress', from: 'admin.0', callback: 'cb2', message: {} });
                 expect(wlAdapter.sendTo.calledWith('admin.0', 'getWriteLearnProgress',
-                    { running: true, index: 1, total: 2, label: 'B', completed: [itemAReport], paused: null }, 'cb2')).to.be.true;
+                    { running: true, index: 1, total: 2, label: 'B', completed: [itemAReport], paused: null, initialValues: [] }, 'cb2')).to.be.true;
             });
 
             it('reports the report and connected firmware version once the run finished successfully', async () => {

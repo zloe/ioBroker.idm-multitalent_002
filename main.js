@@ -97,6 +97,15 @@ class IdmMultitalent002 extends utils.Adapter {
         // reset to [] again by the next handleStartWriteLearnTestMessage().
         /** @type {Array<{ item: object, outcome: 'ok' | 'error', error?: string, tests: Array<object> }>} */
         this.writeLearnCompleted = [];
+        // Filled once via runWriteLearnTest()'s onInitialValues callback, right at the start of the
+        // run before the first item is tested - every item's own current value at that moment, so
+        // the admin page can render the WHOLE table, fully populated, immediately (including every
+        // field that hasn't started yet), instead of a blank "pending" row until each one's own turn
+        // comes up. Read (and left alone) by handleGetWriteLearnProgressMessage(); reset to [] again
+        // by the next handleStartWriteLearnTestMessage(). Klaus, 2026-12-13: "value before kann ja
+        // gleich angezeigt werden".
+        /** @type {Array<{ label: string, function: number, currentValue: number|null }>} */
+        this.writeLearnInitialValues = [];
         // Set (via runWriteLearnTest()'s onNeedsConfirmation callback - see
         // handleStartWriteLearnTestMessage()) whenever a just-finished item needs a human to look
         // at it before any further field is tested - an error, or a test outcome other than
@@ -742,12 +751,16 @@ class IdmMultitalent002 extends utils.Adapter {
 
         this.writeLearnResult = null;
         this.writeLearnProgress = { index: 0, total: items.length, label: items[0].label };
-        // Reset for this run - see the constructor for what this field holds and why.
+        // Reset for this run - see the constructor for what these hold and why.
         this.writeLearnCompleted = [];
+        this.writeLearnInitialValues = [];
         this.writeLearnRunning = true;
         session.writeLearnActive = true;
         let userAbortedRun = false;
         runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
+            onInitialValues: (values) => {
+                this.writeLearnInitialValues = values.map((v) => ({ label: v.item.label, function: v.item.function, currentValue: v.currentValue }));
+            },
             onProgress: (p) => {
                 this.writeLearnProgress = { index: p.index, total: p.total, label: p.item.label };
                 // The only per-field line at info level while a run is going - everything else
@@ -770,8 +783,27 @@ class IdmMultitalent002 extends utils.Adapter {
                 if (p.outOfDeclaredRange) {
                     // Not an error by itself - just surfaced loudly, since a correctly-wired field
                     // can never already read outside its own declared range: on its own a sign this
-                    // field's declared byte position is wrong, before the write even reveals more.
-                    line += ' (current value is already outside the declared range for this field)';
+                    // field's declared byte position is wrong, before the write even reveals more
+                    // (see write-learn.js's own comment on outOfDeclaredRange). Logging the raw block
+                    // hex alongside it (not just the already-decoded number) is what let exactly this
+                    // be pinned down for real instead of guessed at from the outside - Klaus,
+                    // 2026-12-13, currentValue -3583 for Heizkreis-C.Betriebsart (2 bytes, min:0/
+                    // max:5), while normal polling read 0 moments apart: "wo kommt der initial wert
+                    // her?". An "uninstalled Heizkreis C" theory was considered and then disproven by
+                    // Klaus himself ("ich kann das am bedienteil einstellen... heizkreis D
+                    // funktioniert, das ist unabhängig davon ob ich diese heizkreise habe"); a
+                    // PANEL-driven before/after block scan (not a software write/readback, which can
+                    // never tell a real register from an unused byte that merely accepts writes) then
+                    // showed only offset 41 actually changes, not this field's declared offset 0 -
+                    // see S_H726100.json and idm-protocol.test.js. Fixed in 2.4.18 by moving
+                    // Betrieb_C to its real, panel-confirmed position; this warning (and its raw hex)
+                    // stays in place for the next time a field's declared position turns out wrong.
+                    if (p.block && p.rawBlockHex) {
+                        line += ' (current value is already outside the declared range for this field; raw block ' +
+                            p.block + ': ' + p.rawBlockHex + ')';
+                    } else {
+                        line += ' (current value is already outside the declared range for this field)';
+                    }
                     this.log.warn(line);
                 } else {
                     this.log.info(line);
@@ -812,6 +844,46 @@ class IdmMultitalent002 extends utils.Adapter {
                     ') - waiting for confirmation in the admin UI before testing the next field (' +
                     (p.index + 2) + '/' + p.total + ')');
                 this.writeLearnPaused = { index: p.index, total: p.total, item: p.item, itemReport: p.itemReport };
+
+                // This pause is the one genuinely unbounded wait in the whole run - every other
+                // step (a probe write, a scan) finishes within seconds, but this one waits on a
+                // person, who might be away at the physical panel for minutes. While it's open,
+                // write-learn holds session.writeLearnActive, so request_data() does nothing and
+                // NO traffic at all goes to the heat pump - and the connection's own "totally
+                // silent connection" watchdog (see idm-session.js's setReconnectHandlerTimeout(),
+                // only ever reset by actually RECEIVING data) then forces a reconnect after
+                // this.config.reconnectinterval seconds of silence, same as it would for a
+                // genuinely dead link. The run has no idea this happened, so the very next action
+                // - continuing to the next field - fails with "not connected to the heat pump
+                // control", which then pauses AGAIN, now looking like that next field has its own
+                // problem. Klaus, 2026-12-13, after exactly this (log showed the reconnect watchdog
+                // firing, then "not connected" on the next field 27s after he clicked continue):
+                // "kann sein, dass wir da in ein timeout laufen wenn ich zu lange warte um da beim
+                // write test was zu bestätigen". Confirmed by the code, not just a guess - fixed by
+                // pinging one already-known block on an interval comfortably under
+                // reconnectinterval for as long as this pause lasts, purely to keep the watchdog
+                // reset; the reply is discarded, nothing here touches itemReport or any baseline.
+                const keepaliveBlock = (
+                    (this.idm.getSensorDataBlocks(this.idmControlVersion) || [])
+                        .concat(this.idm.getDataBlocks(this.idmControlVersion) || [])
+                )[0];
+                let keepaliveTimer = null;
+                if (keepaliveBlock) {
+                    const keepaliveMs = Math.max(10, Math.floor((this.config.reconnectinterval || 90) / 2)) * 1000;
+                    keepaliveTimer = this.setInterval(() => {
+                        session.scanDataBlocks([keepaliveBlock], { quiet: true }).catch((e) => {
+                            // Not connected (already mid-reconnect), or a manual recheck/another
+                            // scan happens to be running right at this same moment - either way,
+                            // nothing to do here; the existing reconnect machinery or the next tick
+                            // handles it, this is purely best-effort.
+                            this.log.debug('write-learn: keepalive ping while paused failed (harmless): ' + String((e && e.message) || e));
+                        });
+                    }, keepaliveMs);
+                }
+                const stopKeepalive = () => {
+                    if (keepaliveTimer) { this.clearInterval(keepaliveTimer); keepaliveTimer = null; }
+                };
+
                 return new Promise((resolve) => {
                     // Handles every message handleContinueWriteLearnTestMessage() forwards here
                     // while this field is paused - there can be any number of them, not just one:
@@ -853,6 +925,7 @@ class IdmMultitalent002 extends utils.Adapter {
                                 this.log.info('write-learn: "' + p.item.label + '" now matches its baseline again after the manual correction - continuing');
                                 this.writeLearnPaused = null;
                                 this.writeLearnConfirmResolve = null;
+                                stopKeepalive();
                                 resolve('continue');
                             } else {
                                 this.log.warn('write-learn: "' + p.item.label + '" still differs from its baseline after the manual correction: ' +
@@ -865,6 +938,7 @@ class IdmMultitalent002 extends utils.Adapter {
                         }
                         this.writeLearnPaused = null;
                         this.writeLearnConfirmResolve = null;
+                        stopKeepalive();
                         if (decision === 'abort') {
                             userAbortedRun = true;
                             this.log.warn('write-learn: run aborted by confirmation from the admin UI - ' +
@@ -933,8 +1007,10 @@ class IdmMultitalent002 extends utils.Adapter {
         if (!obj.callback) return;
         if (this.writeLearnRunning) {
             this.sendTo(obj.from, obj.command,
-                Object.assign({ running: true, completed: this.writeLearnCompleted, paused: this.writeLearnPaused },
-                    this.writeLearnProgress), obj.callback);
+                Object.assign({
+                    running: true, completed: this.writeLearnCompleted, paused: this.writeLearnPaused,
+                    initialValues: this.writeLearnInitialValues,
+                }, this.writeLearnProgress), obj.callback);
             return;
         }
         if (this.writeLearnResult) {
