@@ -56,10 +56,20 @@ function Invoke-Git {
     # Runs git and fails the script (with git's own stderr shown) if it exits non-zero - plain
     # `git ...` in PowerShell does NOT throw on a non-zero exit code by itself, so every call that
     # must succeed for the release to be safe goes through this instead of being called bare.
-    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$GitArgs)
-    & git @GitArgs
+    #
+    # 2026-12-13: deliberately NOT a declared [Parameter(ValueFromRemainingArguments=$true)] param
+    # anymore - that silently dropped single-dash flags like "-d" (confirmed on a real run: the
+    # branch-cleanup call executed as plain "git branch main-import" instead of
+    # "git branch -d main-import", because PowerShell's parameter binder intercepts dash-prefixed
+    # tokens before they reach a declared remaining-arguments parameter, even when nothing else
+    # matches). Since the same binder ambiguity could just as easily have swallowed "--ff-only" on
+    # the fast-forward-only merge call below - the one flag this whole script's safety depends on -
+    # this is fixed by removing the param() block entirely and using the automatic $args variable
+    # instead. A function with no declared parameters has nothing for the binder to try matching a
+    # dash-prefixed token against, so $args always receives every argument verbatim, flags included.
+    & git @args
     if ($LASTEXITCODE -ne 0) {
-        throw "git $($GitArgs -join ' ') failed with exit code $LASTEXITCODE"
+        throw "git $($args -join ' ') failed with exit code $LASTEXITCODE"
     }
 }
 
@@ -114,7 +124,17 @@ Write-Step "Fetching $BundlePath"
 Invoke-Git fetch $BundlePath 'main:main-import'
 
 Write-Step 'Fast-forward merging main-import into main'
+$beforeMergeHead = (git rev-parse HEAD).Trim()
 Invoke-Git merge --ff-only main-import
+
+# Belt-and-braces check, independent of whether "--ff-only" actually reached git: a real
+# fast-forward (or a no-op "already up to date") never produces a merge commit. If one shows up
+# anyway, something let a non-fast-forward merge through, and that's exactly the failure mode this
+# script exists to prevent - so stop immediately rather than pushing it.
+$mergeCommits = git rev-list --merges "$beforeMergeHead..HEAD"
+if ($mergeCommits) {
+    throw "A merge commit was created ($mergeCommits) instead of a fast-forward. This should be impossible - do NOT push. Please check 'git log --graph' manually before doing anything else."
+}
 
 Write-Step 'Cleaning up the temporary import branch'
 Invoke-Git branch -d main-import
