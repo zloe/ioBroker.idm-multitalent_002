@@ -160,8 +160,8 @@
             "definition": [
                 {
                     "statename": "",
-                    "field": "betrieb_C_unconfirmed",
-                    "description": "ungenutzt (frueher faelschlich als Betriebsart C gefuehrt)",
+                    "field": "padding",
+                    "description": "padding",
                     "length": 2,
                     "factor": 1,
                     "writable": false,
@@ -410,13 +410,15 @@
                     "function": 71
                 },
                 {
-                    "statename": "",
-                    "field": "betrieb_C_unconfirmed",
-                    "description": "ungenutzt (frueher faelschlich als Betriebsart C gefuehrt)",
+                    "statename": "Heizkreis-C.Betriebsart",
+                    "field": "Betrieb_C",
+                    "description": "Betriebsart C",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": -1
+                    "writable": true,
+                    "function": 72,
+                    "min": 0,
+                    "max": 5
                 },
                 {
                     "statename": "Heizkreis-D.Betriebsart",
@@ -430,15 +432,13 @@
                     "max": 5
                 },
                 {
-                    "statename": "Heizkreis-C.Betriebsart",
-                    "field": "Betrieb_C",
-                    "description": "Betriebsart C",
+                    "statename": "",
+                    "field": "padding6",
+                    "description": "padding6",
                     "length": 1,
                     "factor": 1,
-                    "writable": true,
-                    "function": 72,
-                    "min": 0,
-                    "max": 5
+                    "writable": false,
+                    "function": -1
                 },
                 {
                     "statename": "",
@@ -486,33 +486,6 @@
                     "function": 77
                 },
                 {
-                    "statename": "",
-                    "field": "einflussC_unconfirmed",
-                    "description": "ungenutzt (frueher faelschlich als Raumeinfluss C gefuehrt)",
-                    "length": 1,
-                    "factor": 1,
-                    "writable": false,
-                    "function": -1
-                },
-                {
-                    "statename": "",
-                    "field": "einflussD_unconfirmed",
-                    "description": "ungenutzt (frueher faelschlich als Raumeinfluss D gefuehrt)",
-                    "length": 1,
-                    "factor": 1,
-                    "writable": false,
-                    "function": -1
-                },
-                {
-                    "statename": "Heizkreis-C.Absenkfaktor",
-                    "field": "faktor_C",
-                    "description": "Absenkfaktor C",
-                    "length": 2,
-                    "factor": 1,
-                    "writable": false,
-                    "function": 80
-                },
-                {
                     "statename": "Heizkreis-C.Raumeinfluss",
                     "field": "Einfluss_C",
                     "description": "Raumeinfluss C",
@@ -533,6 +506,24 @@
                     "function": 79,
                     "min": 0,
                     "max": 1
+                },
+                {
+                    "statename": "Heizkreis-C.Absenkfaktor",
+                    "field": "faktor_C",
+                    "description": "Absenkfaktor C",
+                    "length": 2,
+                    "factor": 1,
+                    "writable": false,
+                    "function": 80
+                },
+                {
+                    "statename": "Heizkreis-D.Absenkfaktor",
+                    "field": "faktor_D",
+                    "description": "Absenkfaktor D",
+                    "length": 2,
+                    "factor": 1,
+                    "writable": false,
+                    "function": 81
                 },
                 {
                     "statename": "Heizkreis-C.HeizkreisArt",
