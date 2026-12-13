@@ -76,9 +76,16 @@ if ($branch -ne 'main') {
     throw "You're on branch '$branch', not 'main'. Switch to main first (git checkout main) - this script only ever applies releases on top of main."
 }
 
-$dirty = & git status --porcelain
+# --untracked-files=no on purpose: an untracked bundle file (or any other loose file sitting in the
+# repo root, e.g. a scratch script) can never be clobbered or silently merged by a `git merge
+# --ff-only` - it isn't tracked, so git won't touch it either way. What this check must actually
+# catch is an uncommitted EDIT to a file git already tracks, which a merge landing on top of could
+# make hard to untangle. Checking untracked files too (git status's default) would make this script
+# refuse to run every single time there's a leftover bundle file from a previous release sitting
+# around - exactly the kind of friction it exists to remove. Klaus hit this on the first real run.
+$dirty = & git status --porcelain --untracked-files=no
 if ($dirty) {
-    throw "Working tree isn't clean:`n$dirty`nCommit, stash, or discard these changes first - a bundle merge should never land on top of uncommitted work."
+    throw "You have uncommitted changes to tracked files:`n$dirty`nCommit, stash, or discard these first - a bundle merge should never land on top of uncommitted work. (Untracked files, like leftover bundles, are fine and don't need to be cleaned up first.)"
 }
 
 if (git branch --list main-import) {
