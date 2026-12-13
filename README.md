@@ -250,6 +250,32 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.20 (2026-12-13)
+* (zloe) added a third write-learn preset, `heizkreis-a-remaining`, for Heizkreis-A - Klaus' own
+  real, physically installed circuit, unlike B/C/D/Kuehlung-A/B which are all physically absent on
+  his installation. Scoped to exactly the four writable fields on that circuit not already
+  confirmed another way: `Maximaltemperatur`, `Minimaltemperatur`, `Konstanttemperatur`,
+  `RaumeinflussVon`. `Betriebsart`/`Nenntemperatur`/`Spartemperatur` are deliberately left out
+  (confirmed by Klaus' own production ioBroker scripts) and so are `Raumeinfluss`/
+  `AnteilRaumeinfluss` (confirmed by live panel/ioBroker reading alone, December 2026) - same
+  explicit statename-list approach as `raumeinfluss-auf-bcd`, so this preset only ever tests what
+  genuinely still needs it.
+* (zloe) a full `heizkreis-bcd-kuehlung` + `raumeinfluss-auf-bcd` write-learn run (the same day)
+  confirmed 23 of the 24 tested Heizkreis-B/C/D fields cleanly. The one exception,
+  `Heizkreis-B/C/D.Raumeinfluss`, showed "no-effect" on all three circuits - not a mapping bug
+  (both the function id and the byte position check out against the evidence from 2.4.15's own,
+  header-bug-confused test, see the 2.4.19 entry above and
+  [`docs/multitalent-funktionsbeschreibung.md`](docs/multitalent-funktionsbeschreibung.md)), but a
+  firmware-side self-reset: `Raumeinfluss` snaps straight back to "aus" whenever that circuit's
+  `RaumeinflussVon`/`RaumeinflussAuf` aren't configured, which was the case for all three at test
+  time. Found by Klaus himself.
+* (zloe) added `lib/datablocks/confirmed/` - a new, per-firmware record (separate from the field
+  definitions themselves) of which ioBroker states are known-good, whether from a formal
+  write-learn run or from someone's own production automation scripts, with a test that
+  cross-checks every entry against the real field definitions so a later rename/removal is caught
+  instead of silently going stale. Seeded with the 24 fields Klaus already relies on in his own
+  scripts plus the 23 fields confirmed by the write-learn run above.
+
 ### 2.4.19 (2026-12-13)
 * (zloe) found and fixed a fundamental bug in `IdmSession#scanDataBlocks()` ("Scan data blocks" in
   the admin UI, and the primitive both write-learn mode and read-verify mode are built on): a
