@@ -151,10 +151,19 @@
         // Formats ONE changed byte range as an HTML fragment - shared by changesToHtml() (table
         // cells, <br>-joined) and changesToListHtml() (the paused-for-confirmation banner, a real
         // <ul> - see that function's own comment for why it needs one).
+        //
+        // 2026-12-13: added the byte offset. Several different, genuinely unrelated byte ranges in
+        // the same block can all carry the exact same generic "(unidentified/padding)" label (every
+        // not-yet-confirmed row with no statename renders that way, regardless of its own `field`/
+        // `description` - see fieldLabelFor() in lib/write-learn.js) - without the offset, two
+        // reports that each say "04 (unidentified/padding) [func=-1]: 03 -> 00" could be pointing at
+        // completely different bytes, and there was no way to tell which from the report alone.
+        // Found this the hard way investigating Klaus' S_H726100 Heizkreis-C/D.Betriebsart reports.
         function changeToHtml(c) {
+            var offsetPart = (c.offset !== null && c.offset !== undefined) ? ' @offset ' + c.offset : '';
             var funcPart = (c.func !== null && c.func !== undefined) ? ' [func=' + c.func + ']' : '';
             var valuePart = (c.beforeValue !== null && c.afterValue !== null) ? ' (' + c.beforeValue + ' &rarr; ' + c.afterValue + ')' : '';
-            return escapeHtml(c.block) + ' ' + escapeHtml(c.label) + funcPart + ': ' +
+            return escapeHtml(c.block) + ' ' + escapeHtml(c.label) + offsetPart + funcPart + ': ' +
                 escapeHtml(c.beforeHex || '') + ' &rarr; ' + escapeHtml(c.afterHex || '') + valuePart;
         }
 
@@ -514,8 +523,11 @@
             if (investigation.outcome === 'not-found') {
                 return _('No matching change found anywhere - the panel change may not have been applied, or it affects a block outside the scan.');
             }
+            // Offset included for the same reason changeToHtml() in the write-learn report got one
+            // (2026-12-13): several unrelated byte ranges in the same block can share the exact same
+            // generic "(unidentified/padding)" label, so the label alone can't tell them apart.
             var describe = function (c) {
-                return _('Block') + ' ' + c.block + ': ' + c.label + ' (' + _('Function') + ' ' + c.func + ')';
+                return _('Block') + ' ' + c.block + ' @offset ' + c.offset + ': ' + c.label + ' (' + _('Function') + ' ' + c.func + ')';
             };
             if (investigation.outcome === 'ambiguous') {
                 return _('Ambiguous - multiple possible matches:') + ' ' + investigation.candidates.map(describe).join('; ');

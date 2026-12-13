@@ -250,6 +250,15 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.14 (2026-12-13)
+* (zloe) write-learn and read-check reports now show the exact byte offset alongside every changed
+  field, not just its name/function. Needed this chasing a confusing follow-up to 2.4.13's
+  Heizkreis-C.Betriebsart fix: several genuinely different, not-yet-identified byte positions in the
+  same data block all render under the exact same generic "(unidentified/padding)" label (any
+  not-yet-confirmed row with no statename does, regardless of its own internal field name) - so two
+  reports both saying "04 (unidentified/padding) [func=-1]: 03 -> 00" could have been pointing at
+  completely different bytes with no way to tell from the report alone. No other behavior change.
+
 ### 2.4.13 (2026-12-13)
 * (zloe) fixed a real register-mapping bug on S_H726100, found via two independent pieces of
   evidence: Klaus's very first live write-learn test of `Heizkreis-C.Betriebsart` (function 72)
