@@ -250,6 +250,52 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.18 (2026-12-13)
+* (zloe) the write-learn table (both the live view and the downloaded report) now has its own
+  "Status" column instead of a pending/"testing now..." row swallowing the rest of the row via
+  colspan, and shows every field's own value-before right away - as soon as the run starts, for
+  every field, not just once that field's own turn comes up. Klaus: "die seite ist noch imer
+  unübersichtlich / value before kann ja gleich angezeigt werden und das testing now in einer
+  eigenen status spalte vielleicht".
+* (zloe) fixed a real timeout bug: while write-learn is paused waiting for a confirmation click,
+  it produces zero traffic to the heat pump at all (normal polling is suspended for the whole
+  run) - so if the pause runs longer than `reconnectinterval` seconds (default 90), the session's
+  own "totally silent connection" watchdog (unrelated to write-learn, and unaware it's paused)
+  forces a reconnect, and the very next action then fails with "not connected to the heat pump
+  control" even though nothing is actually wrong. A background keepalive ping (a harmless data
+  block scan, swallowed/logged at debug if it fails) now runs every half of that interval while
+  paused, and stops the moment the pause is resolved. Klaus, after his write-learn run hit exactly
+  this during a real reconnect at 18:34-18:35: "kann sein, dass wir da in ein timeout laufen wenn
+  ich zu lange warte um da beim write test was zu bestätigen".
+* (zloe) found and fixed a THIRD register-mapping bug on S_H726100, and a more fundamental one
+  than 2.4.13's own fix for the same field: `Heizkreis-C.Betriebsart` (function 72) was never
+  really at data block 04 offset 0 as 2.4.13 "confirmed" it - that confirmation came from a
+  software write/readback test alone, which can only prove a position is writable and stores what
+  was written, never that it's the REAL register the physical panel drives (an unused/padding byte
+  would pass the exact same test). Klaus noticed the panel wasn't reflecting write-learn's own
+  changes ("ich sehe keine änderung wenn ich am bedienteil das umstelle") and, after ruling out an
+  uninstalled circuit (Heizkreis D, from the same "safe to test" preset, works fine via the
+  panel), scanned data block 04 before and after a real PANEL-initiated change from "Aus" to
+  "Heizprogramm". Only ONE byte actually changed: offset 41 (3 → 0), right after
+  `Heizkreis-D.Betriebsart`'s own already-confirmed 2-byte position - offset 0/1 stayed constant
+  at the same nonsensical value (`01F2` = -3583, outside the field's own declared 0-5 range) the
+  whole time, which also finally explains that long-standing anomaly. `Betrieb_C` is now correctly
+  declared as a single byte at offset 41; the old offset 0/1 slot is relabeled
+  `betrieb_C_unconfirmed` (unused) rather than silently dropped.
+* (zloe) write-learn now logs the raw block hex alongside its existing "current value already
+  outside declared range" warning, whenever that happens - exactly the detail that was missing
+  (and had to be gathered by hand via a manual "Scan data blocks") the first few times this came
+  up. Klaus: "wo kommt der initial wert her? ... warum sagt der write test aber bei value before
+  -3583".
+* (zloe) CI: 2.4.14's Windows Defender exclusion (excluding the node/npm *processes* from
+  real-time scanning) turned out to be ineffective - per Microsoft's own documentation, a process
+  exclusion only applies to real-time protection and does not exclude the files that process
+  touches, so a path exclusion would have been needed instead. Replaced it with
+  `Set-MpPreference -DisableRealtimeMonitoring $true` (a full, temporary disable of real-time
+  protection for the `adapter-tests` Windows job only), kept the path exclusions as defense in
+  depth, and added `Get-MpPreference`/`Get-MpComputerStatus` logging right after so the next CI
+  run's log shows directly whether it actually took effect this time.
+
 ### 2.4.17 (2026-12-13)
 * (zloe) the write-learn report table - both the live view during a run and the downloaded report
   afterwards - now has three new columns: the field's own value right before the test, the test
