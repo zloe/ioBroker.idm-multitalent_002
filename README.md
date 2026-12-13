@@ -250,6 +250,19 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.16 (2026-12-13)
+* (zloe) write-learn mode now treats any change inside a declared `sensorBlocks` block (live
+  telemetry the heat pump updates continuously, independent of any write) the same as a `volatile`
+  field: excluded from collision detection entirely, except for the one field actually under test
+  (in case that field itself happens to live in a sensor block, like S_H726100's one writable
+  sensor-block field, `Heizkreis-D.Vorrang`). Klaus, after an otherwise effect-free re-test of
+  `Heizkreis-C.Betriebsart` (function 72, test value 0) still came back `unknown-collision` purely
+  from drift in two sensor blocks (07/0C): "sind die collisions nicht eh ok weil sensor daten?" -
+  yes. This had likely been producing false `unknown-collision`/`collision` outcomes on nearly every
+  write-learn test since the tool existed, since blocks 07 and 0C in particular seem to carry
+  constantly-drifting bytes (a counter/heartbeat and some status-flag-like bits) that have shown up
+  as "changes" on several completely unrelated tests already. No change to settings-block behavior.
+
 ### 2.4.15 (2026-12-13)
 * (zloe) fixed a second register-mapping bug on S_H726100, found the same way as 2.4.13's and
   visible immediately thanks to 2.4.14's new offset display: Klaus's write-learn tests of

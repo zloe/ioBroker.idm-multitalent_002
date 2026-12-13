@@ -48,7 +48,12 @@ definition (if any) is kept in that case rather than guessing which one to use.
 * `version` - matched against what the heat pump reports; must be unique among the files being
   loaded together (see above)
 * `sensorBlocks` / `settingsBlocks` - which of this version's data blocks are polled as
-  fast-changing sensor data vs. slower-changing settings data
+  fast-changing sensor data vs. slower-changing settings data. Also used by write-learn mode
+  (`lib/write-learn.js`): any change inside a `sensorBlocks` block is treated the same as a
+  `volatile` field (see below) and excluded from collision detection entirely, except for the one
+  field actually under test (if that field itself happens to live in a sensor block) - live
+  telemetry is expected to keep changing on its own regardless of any write, so comparing it
+  before/after a test write would otherwise produce constant false "collisions".
 * `speed` - percentage of normal polling speed this control can keep up with (100 = normal;
   some versions need to be polled more slowly)
 * `data_blocks` - one entry per block number:
