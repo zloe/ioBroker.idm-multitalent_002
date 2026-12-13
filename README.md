@@ -250,6 +250,25 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.13 (2026-12-13)
+* (zloe) fixed a real register-mapping bug on S_H726100, found via two independent pieces of
+  evidence: Klaus's very first live write-learn test of `Heizkreis-C.Betriebsart` (function 72)
+  already read back an impossible "current" value of 257 - outside its own declared 0-5 range,
+  which can only happen when a field's declared byte position was never really its own - and a
+  follow-up test (writing test value 5) showed the byte that actually changed to exactly 5 was data
+  block 04's very first field, previously declared as unidentified "padding", not the position
+  function 72 was declared at 37 bytes later. The two positions are now swapped. Klaus confirmed it
+  directly at the physical panel: Heizkreis C's Betriebsart switched to "Kühlen", exactly matching
+  test value 5 per the known Betriebsart encoding (0=Automatik, 1=Dauer-Nennbetrieb,
+  2=Dauer-Sparbetrieb, 3=aus, 4=Konstanttemperaturbetrieb, 5=Kühlen) - the write really does control
+  this field, just not at the byte position we had on file. The old position is now marked
+  unconfirmed/unused instead of claiming to be Betriebsart C. Note for anyone with circuit C
+  actually installed on an S_H726100: the live test left the real hardware set to "Kühlen" (it
+  couldn't be auto-restored, since the register wasn't recognized as a known field before this fix)
+  - worth checking the panel and setting it back if that's not what you want. The same field is
+  declared at a structurally identical, equally untested position on idm750100 and EVR752101 and may
+  have the same bug - not changed here without their own live confirmation.
+
 ### 2.4.12 (2026-12-12)
 * (zloe) reworked the "Read-check" tab's whole verification method, after Klaus worked through the
   actual test scenarios in detail: each field now shows its live current value straight from the

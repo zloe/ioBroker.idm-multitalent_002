@@ -159,13 +159,15 @@
             "block_number": "04",
             "definition": [
                 {
-                    "statename": "",
-                    "field": "padding",
-                    "description": "padding",
+                    "statename": "Heizkreis-C.Betriebsart",
+                    "field": "Betrieb_C",
+                    "description": "Betriebsart C",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": -1
+                    "writable": true,
+                    "function": 72,
+                    "min": 0,
+                    "max": 5
                 },
                 {
                     "statename": "Heizkreis-A.Frostschutz",
@@ -410,15 +412,13 @@
                     "function": 71
                 },
                 {
-                    "statename": "Heizkreis-C.Betriebsart",
-                    "field": "Betrieb_C",
-                    "description": "Betriebsart C",
+                    "statename": "",
+                    "field": "betrieb_C_unconfirmed",
+                    "description": "ungenutzt (frueher faelschlich als Betriebsart C gefuehrt)",
                     "length": 2,
                     "factor": 1,
-                    "writable": true,
-                    "function": 72,
-                    "min": 0,
-                    "max": 5
+                    "writable": false,
+                    "function": -1
                 },
                 {
                     "statename": "Heizkreis-D.Betriebsart",
