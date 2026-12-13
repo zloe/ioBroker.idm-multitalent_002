@@ -200,7 +200,7 @@
                 rows.push('<tr class="outcome-error">' +
                     '<td>' + escapeHtml(item.label) + '</td>' +
                     '<td>' + escapeHtml(item.function) + '</td>' +
-                    '<td>-</td><td>error</td>' +
+                    '<td>-</td><td>-</td><td>-</td><td>error</td>' +
                     '<td colspan="2">' + escapeHtml(itemReport.error || '') + '</td>' +
                     '</tr>');
                 return rows;
@@ -209,13 +209,15 @@
                 rows.push('<tr class="outcome-' + escapeHtml(t.outcome) + '">' +
                     '<td>' + escapeHtml(item.label) + '</td>' +
                     '<td>' + escapeHtml(item.function) + '</td>' +
+                    '<td>' + escapeHtml(readVerifyFormatValue(t.valueBefore)) + '</td>' +
                     '<td>' + escapeHtml(t.testValue) + '</td>' +
+                    '<td>' + escapeHtml(readVerifyFormatValue(t.valueAfter)) + '</td>' +
                     '<td>' + escapeHtml(t.outcome) + '</td>' +
                     '<td>' + changesToHtml(t.changes) + '</td>' +
                     '<td>' + (t.restored ? 'yes' : 'NO') + '</td>' +
                     '</tr>');
                 if (t.restoreChanges && t.restoreChanges.length) {
-                    rows.push('<tr class="outcome-restore-mismatch"><td colspan="6"><i>still different from baseline after the restore attempt:</i><br>\n' +
+                    rows.push('<tr class="outcome-restore-mismatch"><td colspan="8"><i>still different from baseline after the restore attempt:</i><br>\n' +
                         changesToHtml(t.restoreChanges) + '</td></tr>');
                 }
             });
@@ -229,13 +231,13 @@
             (itemReport.recheckAttempts || []).forEach(function (a, idx) {
                 var when = a.at ? ' (' + escapeHtml(a.at) + ')' : '';
                 if (a.error) {
-                    rows.push('<tr class="outcome-error"><td colspan="6"><i>manual recheck attempt ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-error"><td colspan="8"><i>manual recheck attempt ' + (idx + 1) + when +
                         ' failed: </i>' + escapeHtml(a.error) + '</td></tr>');
                 } else if (a.matched) {
-                    rows.push('<tr class="outcome-confirmed"><td colspan="6"><i>manual recheck ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-confirmed"><td colspan="8"><i>manual recheck ' + (idx + 1) + when +
                         ': matches the baseline again after a manual correction at the panel - continued</i></td></tr>');
                 } else {
-                    rows.push('<tr class="outcome-unknown-collision"><td colspan="6"><i>manual recheck ' + (idx + 1) + when +
+                    rows.push('<tr class="outcome-unknown-collision"><td colspan="8"><i>manual recheck ' + (idx + 1) + when +
                         ' - still different from baseline:</i>' + changesToListHtml(a.changes) + '</td></tr>');
                 }
             });
@@ -266,7 +268,7 @@
                 'Preset: <b>' + escapeHtml(presetLabel || '') + '</b><br>\n' +
                 'Fields tested: ' + report.length + ', needing attention: ' + needAttention + '<br>\n' +
                 'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
-                '<table>\n<thead><tr><th>Field</th><th>Function</th><th>Test value</th><th>Outcome</th><th>Changes</th><th>Restored</th></tr></thead>\n<tbody>\n' +
+                '<table>\n<thead><tr><th>Field</th><th>Function</th><th>Value before</th><th>Test value</th><th>Value after</th><th>Outcome</th><th>Changes</th><th>Restored</th></tr></thead>\n<tbody>\n' +
                 rows.join('\n') + '\n</tbody>\n</table>\n' +
                 '<p>Any outcome other than "confirmed"/"no-effect" should be checked manually at the physical panel before relying on that field.</p>\n' +
                 '</body>\n</html>\n';
@@ -279,7 +281,7 @@
         function writeLearnPendingRow(item, statusText, cssClass) {
             return '<tr class="' + cssClass + '"><td>' + escapeHtml(item.label) + '</td>' +
                 '<td>' + escapeHtml(item.function) + '</td>' +
-                '<td colspan="4"><i>' + escapeHtml(statusText) + '</i></td></tr>';
+                '<td colspan="6"><i>' + escapeHtml(statusText) + '</i></td></tr>';
         }
 
         // Renders the FULL field list every time this is called: every item already finished
@@ -1120,7 +1122,9 @@
                             <tr>
                                 <th class="translate">Field</th>
                                 <th class="translate">Function</th>
+                                <th class="translate">Value before</th>
                                 <th class="translate">Test value</th>
+                                <th class="translate">Value after</th>
                                 <th class="translate">Outcome</th>
                                 <th class="translate">Changes</th>
                                 <th class="translate">Restored</th>

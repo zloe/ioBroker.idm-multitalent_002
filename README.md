@@ -250,6 +250,18 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.17 (2026-12-13)
+* (zloe) the write-learn report table - both the live view during a run and the downloaded report
+  afterwards - now has three new columns: the field's own value right before the test, the test
+  value written, and its value right after the write. Previously only the outcome and the list of
+  changed byte ranges were shown, which, for outcomes like `unknown-collision` where the write
+  lands somewhere other than the field's own position, left the field's own before/after value
+  invisible even though it never actually changed. These two new values (`valueBefore`/`valueAfter`
+  on each test result) are always read directly from the field's own declared position in the
+  before/after scans, independent of whether that position shows up in the changes list at all.
+  Klaus: "und in der Tabelle wäre es noch cool wenn die infos wie wert vor test, test wert und wert
+  nach test angezeigt werden."
+
 ### 2.4.16 (2026-12-13)
 * (zloe) write-learn mode now treats any change inside a declared `sensorBlocks` block (live
   telemetry the heat pump updates continuously, independent of any write) the same as a `volatile`
