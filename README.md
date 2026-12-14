@@ -250,6 +250,22 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.22 (2026-12-14)
+* (zloe) added display-text mappings (ioBroker's `common.states`) for every field whose numeric
+  meaning is already confirmed with confidence: `Betriebsart` (every heating circuit and
+  `Warmwasser`), `Heizkreisart`, `Mischervorhanden`, `RaumeinflussVon`, and the external-contact
+  function (`Heizung.ExternerKontakt`). Admin and visualization now show the actual German text
+  (e.g. "Kühlen" instead of the bare "5") for these fields, while the value actually stored in
+  ioBroker and sent to the heat pump is - and always was - the plain number underneath; nothing
+  about reading or writing these fields changed, only how their value is displayed. See
+  [`lib/datablocks/README.md`](lib/datablocks/README.md)'s new `states` field and "Known
+  operating-mode enumerations" section for the full list and the confidence behind each mapping.
+  Already-existing installations get the new mapping synced onto their already-created states
+  automatically on the next adapter start, the same way a `min`/`max`/`writable` fix already was.
+  Klaus, 2026-12-14: "können wir die states in iobroker so machen, dass die zahlen zwar im
+  hintergrund sind für die betriebsmodus etc. aber der richtige 'text' angezeigt wird (eine art
+  enum)".
+
 ### 2.4.21 (2026-12-13)
 * (zloe) split the combined `heizkreis-bcd-kuehlung` write-learn preset: it now covers only
   `Heizkreis-[BCD].*` (still fully safe - these circuits don't physically exist on Klaus' unit).
