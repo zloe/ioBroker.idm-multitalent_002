@@ -324,3 +324,42 @@ Werten verglichen:
   `kuehlung-ab`-Preset abgetrennt - Klaus will das lieber im Sommer sauber (ein Feld nach dem
   anderen, mit vollem Vorher/Nachher-Scan wie bei RaumeinflussAuf) klären, wenn ein versehentlicher
   Nebeneffekt an der Heizung weniger ins Gewicht fällt.
+
+  **Nachtrag (14. Dezember 2026) - Bestätigung durch IDM-Originalunterlagen:** Klaus hat zwei
+  offizielle IDM-Dokumente besorgt - `TERRA-D-HGL_Montage_Nov2006.pdf` (Montageanleitung) und
+  `TERRA-HGL_SW(H)(P)-Bedienung_Sep2007.pdf` (Bedienungsanleitung). Beide beschreiben ein anderes,
+  älteres Wärmepumpenmodell (TERRA-D-HGL bzw. TERRA-HGL S/W(H)(P), Baujahr 2006/2007) als Klaus'
+  eigenes TERRA130601/`S_H726100` - es handelt sich also nicht um ein Register- oder
+  Funktions-Id-Datenblatt, sondern um Bedienteil-Dokumentation auf UI-Ebene. Beide Geräte laufen
+  aber laut Deckblatt ausdrücklich "mit Multitalentregelung" - derselben Reglerfamilie, die der
+  Adapter anspricht -, weshalb die begriffliche Übereinstimmung trotzdem aussagekräftig ist:
+
+  - Abschnitt 20.1/20.2 ("Kühlfunktion einstellen") sagt wörtlich: "Für die Kühlfunktion ist ein
+    Raumtemperatureinfluss erforderlich." Das deckt sich exakt mit dem oben dokumentierten Befund:
+    ohne konfigurierten Raumfühler (RaumeinflussVon/RaumeinflussAuf) hat weder Heizkreis-Raumeinfluss
+    noch Kühlung eine Wirkung - bei der Kühlfunktion ist das sogar explizit als Voraussetzung
+    dokumentiert, nicht nur firmwareseitig beobachtet. Das erklärt zusätzlich, warum Klaus trotz
+    wählbarer Betriebsart "Kühlen" am Bedienteil keine Kühlungs-Einstellungen findet: ohne
+    Raumfühler für diesen Zweck zeigt das Menü die Kühlungs-Parameter vermutlich gar nicht erst an.
+  - Das Glossar (Abschnitt 28) bestätigt Nenntemperatur, Spartemperatur, Konstanttemperatur,
+    Heizkennlinie/Steilheit, Vorlauftemperatur, Raumeinfluss und Raumeinfluss-Anteil wortgleich mit
+    den im Adapter verwendeten Statenamen - ein weiterer Beleg für die Stabilität der Begriffe über
+    Firmware-Generationen hinweg.
+  - Die Relais-Liste (Abschnitt 25, "Zustand der Relais/Triac") bestätigt Relais 1 =
+    Sole-/Grundwasserpumpe, Relais 2 = Wärmepumpenstufe 1, Triac 3 = Pumpe Heizkreis A und
+    insbesondere Relais 9 = Kühlventil - exakt passend zu `Status.Relais01-SolePumpe`,
+    `Status.Relais02-WP-Stufe-1`, `Status.Triac3-Pumpe-HK-A` und `Status.Relais09-Kuehlventil` in
+    `S_H726100.json`. Die Relais-Nummerierung ist damit seit mindestens 2007 stabil geblieben - ein
+    nützlicher zusätzlicher Cross-Check, unabhängig von der Kühlungsfrage.
+  - Auffällig: diese ältere Generation kennt laut Bedienungsanleitung zusätzlich zur
+    Heizkreis-eigenen Kühlfunktion ("Kühlfunktion Heizkreis A: freigegeben", Schaltdifferenz,
+    gewünschte Kühltemperatur) noch eine übergeordnete "Kühlfunktion allgemein" mit
+    "Direktkühlung: freigegeben" und einer "Zuschaltzeit Wärmepumpe" (Startverzögerung). Ob dafür
+    in `S_H726100.json` eine eigene, bisher nicht identifizierte Funktion existiert, ist offen -
+    kein Handlungsbedarf jetzt, aber ein möglicher Ansatzpunkt für den für den Sommer geplanten,
+    sauberen Kühlungs-Test.
+
+  Kein Code wurde aufgrund dieses Nachtrags geändert - die Dokumente bestätigen nur bereits
+  gezogene Schlüsse bzw. liefern zusätzlichen Kontext für den noch offenen Kühlungs-Test im
+  Sommer. Die PDFs selbst liegen nur bei Klaus lokal (IDM-Originalunterlagen, nicht Teil dieses
+  Repos).
