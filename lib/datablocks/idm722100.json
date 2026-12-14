@@ -185,7 +185,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 8
+                    "function": 8,
+                    "states": {
+                        "0": "Heizkoerper",
+                        "1": "Fussboden"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Betriebsart",
@@ -196,7 +200,15 @@
                     "writable": true,
                     "function": 11,
                     "min": 0,
-                    "max": 5
+                    "max": 5,
+                    "states": {
+                        "0": "Automatik-Betrieb (nach Uhrenprogramm)",
+                        "1": "Dauer-Nennbetrieb",
+                        "2": "Dauer-Sparbetrieb",
+                        "3": "aus",
+                        "4": "Konstanttemperaturbetrieb",
+                        "5": "Kühlen"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Maximaltemperatur",
@@ -227,7 +239,12 @@
                     "writable": true,
                     "function": 23,
                     "min": 0,
-                    "max": 2
+                    "max": 2,
+                    "states": {
+                        "0": "nach Ladeprogramm",
+                        "1": "dauernd ein",
+                        "2": "dauernd aus"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Minimaltemperatur",
@@ -258,7 +275,12 @@
                     "writable": true,
                     "function": 31,
                     "min": 0,
-                    "max": 2
+                    "max": 2,
+                    "states": {
+                        "0": "vom Bediengeraet",
+                        "1": "vom Raumgeraet",
+                        "2": "kein Raumfuehler"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.RaumeinflussAuf",
@@ -285,7 +307,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 42
+                    "function": 42,
+                    "states": {
+                        "0": "kein Mischer",
+                        "1": "Mischer"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Absenkfaktor",
@@ -346,7 +372,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 13
+                    "function": 13,
+                    "states": {
+                        "0": "Heizkoerper",
+                        "1": "Fussboden"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Maximaltemperatur",
@@ -393,7 +423,15 @@
                     "writable": true,
                     "function": 19,
                     "min": 0,
-                    "max": 5
+                    "max": 5,
+                    "states": {
+                        "0": "Automatik-Betrieb (nach Uhrenprogramm)",
+                        "1": "Dauer-Nennbetrieb",
+                        "2": "Dauer-Sparbetrieb",
+                        "3": "aus",
+                        "4": "Konstanttemperaturbetrieb",
+                        "5": "Kühlen"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Raumeinfluss",
@@ -435,7 +473,12 @@
                     "writable": true,
                     "function": 32,
                     "min": 0,
-                    "max": 2
+                    "max": 2,
+                    "states": {
+                        "0": "vom Bediengeraet",
+                        "1": "vom Raumgeraet",
+                        "2": "kein Raumfuehler"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussAuf",
@@ -453,7 +496,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 43
+                    "function": 43,
+                    "states": {
+                        "0": "kein Mischer",
+                        "1": "Mischer"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Absenkfaktor",

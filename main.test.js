@@ -200,6 +200,47 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         expect(obj.common.icon).to.equal('my-custom-icon.png'); // untouched by the sync
     });
 
+    it('sets common.states on a field with a confirmed enum mapping (e.g. Heizkreis-A.Betriebsart), so admin/visualization shows text instead of the bare number', async () => {
+        session.hooks.onVersion('idm701100');
+        await flush();
+        await flush();
+
+        const obj = adapter.objects.get(`${adapter.namespace}.Heizkreis-A.Betriebsart`);
+        expect(obj.common.states).to.deep.equal({
+            '0': 'Automatik-Betrieb (nach Uhrenprogramm)',
+            '1': 'Dauer-Nennbetrieb',
+            '2': 'Dauer-Sparbetrieb',
+            '3': 'aus',
+            '4': 'Konstanttemperaturbetrieb',
+            '5': 'Kühlen',
+        });
+        // the raw value itself is unaffected - still the plain number, never the display text
+        expect(obj.common.type).to.equal('number');
+    });
+
+    it('onVersion hook syncs a newly-added common.states mapping onto an ALREADY-EXISTING object too', async () => {
+        const fullId = `${adapter.namespace}.Heizkreis-A.Betriebsart`;
+        adapter.objects.set(fullId, {
+            type: 'state',
+            common: { name: 'Heizkreis-A.Betriebsart', type: 'number', role: 'value', read: true, write: true },
+            native: {},
+        });
+
+        session.hooks.onVersion('idm701100');
+        await flush();
+        await flush();
+
+        const obj = adapter.objects.get(fullId);
+        expect(obj.common.states).to.deep.equal({
+            '0': 'Automatik-Betrieb (nach Uhrenprogramm)',
+            '1': 'Dauer-Nennbetrieb',
+            '2': 'Dauer-Sparbetrieb',
+            '3': 'aus',
+            '4': 'Konstanttemperaturbetrieb',
+            '5': 'Kühlen',
+        });
+    });
+
     it('logs which firmware versions have a data block definition available, once ready', () => {
         const infoCall = adapter.log.info.getCalls().find(c => /data block definitions available for/.test(c.args[0]));
         expect(infoCall, 'expected a log.info call listing the available versions').to.exist;

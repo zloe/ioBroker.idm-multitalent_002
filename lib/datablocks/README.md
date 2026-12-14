@@ -120,13 +120,27 @@ definition (if any) is kept in that case rather than guessing which one to use.
       turned up `Zeit.Monat`/`Zeit.Jahr` as unrelated "changes" alongside the field actually under
       test: "die Zeit Werte sollten wir ignorieren beim Änderungsvergleich, die sind bestätigt und
       haben für unsere Tests keine Bedeutung".
+    * `states` - optional, object mapping each known raw numeric value (as a string key, e.g.
+      `"0"`) to its display text (e.g. `"aus"`). Becomes the ioBroker object's `common.states` -
+      admin/visualization then shows (and, for a writable field, lets you pick from) the text
+      instead of the bare number, while the value actually stored and sent to the heat pump is
+      still the plain number either way; a value with no matching key just displays as the raw
+      number, exactly as before this field existed. Purely cosmetic - add it only once the
+      field's numeric meaning is already confirmed with confidence (see "Known operating-mode
+      enumerations" below for where that confidence came from); a wrong label can't damage the
+      hardware, but is still misleading to read. Klaus, 2026-12-14: "können wir die states in
+      iobroker so machen, dass die zahlen zwar im hintergrund sind ... aber der richtige 'text'
+      angezeigt wird (eine art enum)".
 
 ## Known operating-mode enumerations
 
 The protocol itself was reverse-engineered (RS422 sniffing, no official iDM documentation
 exists) - see the main README's Developer manual section for sources. The following ranges are
 the only ones that could be sourced with confidence, from comments already in the codebase, and
-are pre-filled in the bundled files:
+are pre-filled in the bundled files. As of 2.4.22, every one of them (except the still-unconfirmed
+raw value `3` for `Mischervorhanden`, and `RaumeinflussAuf` further below, which remains entirely
+unresolved) is also wired in as an actual `states` mapping (see "File shape" above), so ioBroker's
+admin/visualization UI shows the German text below directly instead of the bare number:
 
 * Betriebsart Heizkreis (fields `betrieb_A` / `betrieb_B` / `Betrieb_C` / `Betrieb_D`): 0 =
   Automatik-Betrieb (nach Uhrenprogramm), 1 = Dauer-Nennbetrieb, 2 = Dauer-Sparbetrieb, 3 = aus,

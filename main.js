@@ -260,8 +260,11 @@ class IdmMultitalent002 extends utils.Adapter {
      * @param {any} minVal
      * @param {any} maxVal
      * @param {any} block
+     * @param {Record<string, string>} [statesMap] optional raw-value -> display-text mapping (see
+     *   lib/datablocks/README.md's "states" field) - purely cosmetic, changes nothing about what
+     *   value is actually stored or sent to the heat pump.
      */
-    async createIDMState(stateName, writable = false, description, functionNr, length, factor, unitOfMeasure, minVal, maxVal, block) {
+    async createIDMState(stateName, writable = false, description, functionNr, length, factor, unitOfMeasure, minVal, maxVal, block, statesMap) {
         await this.setObjectNotExistsAsync(stateName, {
             type: 'state',
             common: {
@@ -274,6 +277,7 @@ class IdmMultitalent002 extends utils.Adapter {
                 max: maxVal,
                 unit: unitOfMeasure,
                 desc: description,
+                states: statesMap,
 
             },
             native: {},
@@ -281,16 +285,18 @@ class IdmMultitalent002 extends utils.Adapter {
 
         // setObjectNotExistsAsync above only creates the object the FIRST time a state is ever
         // seen - on every later adapter start (and every later adapter version) it is a no-op if
-        // the object already exists, leaving a stale common.write/min/max/unit untouched forever.
-        // That means a data block definition fix such as "this field actually is writable" (e.g.
-        // the Kuehlung-A/B asymmetry fixed in 2.2.8) would otherwise only ever take effect for a
-        // state created fresh after the fix, never for an existing installation's already-created
-        // objects. Explicitly re-sync just these firmware-definition-driven fields on every start
-        // instead, via extendObject (a merge, not a replace), so existing objects track the
-        // currently-installed definition without touching anything else ioBroker or the user may
-        // have set on the object (custom name, room assignment, icon, history settings, ...).
+        // the object already exists, leaving a stale common.write/min/max/unit/states untouched
+        // forever. That means a data block definition fix such as "this field actually is
+        // writable" (e.g. the Kuehlung-A/B asymmetry fixed in 2.2.8) - or a newly-added display
+        // mapping such as "this field's raw numbers now also show their German text" - would
+        // otherwise only ever take effect for a state created fresh after the fix, never for an
+        // existing installation's already-created objects. Explicitly re-sync just these
+        // firmware-definition-driven fields on every start instead, via extendObject (a merge,
+        // not a replace), so existing objects track the currently-installed definition without
+        // touching anything else ioBroker or the user may have set on the object (custom name,
+        // room assignment, icon, history settings, ...).
         await this.extendObjectAsync(stateName, {
-            common: { write: writable, min: minVal, max: maxVal, unit: unitOfMeasure },
+            common: { write: writable, min: minVal, max: maxVal, unit: unitOfMeasure, states: statesMap },
         });
 
         this.stateNameMap.set(stateName, {
