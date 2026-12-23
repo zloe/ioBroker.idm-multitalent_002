@@ -250,6 +250,20 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.23 (2026-12-23)
+* (zloe) partially resolved `RaumeinflussAuf` (which heating circuit(s) a circuit's own room-sensor
+  reading is routed to): raw `0` confirmed as "the circuit's own name" and raw `3` as "kein
+  Einfluss" (none), from live panel data Klaus provided - Heizkreis-A set to "Ziel: A" read raw 0;
+  Heizkreis-B, -C and -D, each independently set to "kein Einfluss", all read raw 3, consistent
+  with those same three circuits' already-confirmed "kein Raumfuehler" `RaumeinflussVon` value.
+  This corrects an earlier note in [`lib/datablocks/README.md`](lib/datablocks/README.md) claiming
+  every observed value was 0 regardless of the panel's text - that didn't hold up once checked
+  specifically against "kein Einfluss". The two remaining raw values (`1` = the paired partner
+  circuit, `2` = both circuits together) are Klaus' own plausible suspicion, but have no live data
+  point yet, so they're deliberately left out of the new `states` display mapping rather than
+  shown as if confirmed. `writable` stays `false` until the full enum is resolved; this release is
+  a display-only change.
+
 ### 2.4.22 (2026-12-14)
 * (zloe) added display-text mappings (ioBroker's `common.states`) for every field whose numeric
   meaning is already confirmed with confidence: `Betriebsart` (every heating circuit and
