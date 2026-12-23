@@ -137,10 +137,11 @@ definition (if any) is kept in that case rather than guessing which one to use.
 The protocol itself was reverse-engineered (RS422 sniffing, no official iDM documentation
 exists) - see the main README's Developer manual section for sources. The following ranges are
 the only ones that could be sourced with confidence, from comments already in the codebase, and
-are pre-filled in the bundled files. As of 2.4.22, every one of them (except the still-unconfirmed
-raw value `3` for `Mischervorhanden`, and `RaumeinflussAuf` further below, which remains entirely
-unresolved) is also wired in as an actual `states` mapping (see "File shape" above), so ioBroker's
-admin/visualization UI shows the German text below directly instead of the bare number:
+are pre-filled in the bundled files. As of 2.4.23, every one of them is also wired in as an actual
+`states` mapping (see "File shape" above), so ioBroker's admin/visualization UI shows the German
+text below directly instead of the bare number - except the still-unconfirmed raw value `3` for
+`Mischervorhanden`, and raw values `1`/`2` of `RaumeinflussAuf` further below, which remain exactly
+that: unconfirmed, and therefore left out of `states` on purpose rather than guessed:
 
 * Betriebsart Heizkreis (fields `betrieb_A` / `betrieb_B` / `Betrieb_C` / `Betrieb_D`): 0 =
   Automatik-Betrieb (nach Uhrenprogramm), 1 = Dauer-Nennbetrieb, 2 = Dauer-Sparbetrieb, 3 = aus,
@@ -158,15 +159,25 @@ admin/visualization UI shows the German text below directly instead of the bare 
   (panel photos cross-checked against the ioBroker object values at the same moment, December
   2026): Heizkreis-A showed "vom Raumgeraet" at raw 1, Heizkreis-B and -D both showed "kein
   Raumfuehler" at raw 2 (consistent with each other), and Heizkreis-C showed "vom Bediengeraet"
-  at raw 0 - no contradiction across any of the four. `RaumeinflussAuf` (which circuit(s) that
-  reading is applied to - options are "kein Einfluss" / "Heizkreis A" / "Heizkreis B" /
-  "Heizkreis A und B" for the A/B pair, "kein Einfluss" / "Heizkreis C" / "Heizkreis D" /
-  "Heizkreis C und D" for the C/D pair) is a related, but NOT yet resolved, field: every live data
-  point seen so far reads raw 0, whether the panel showed "kein Einfluss" or the circuit's own
-  name (e.g. Heizkreis-A set to "Einfluss auf: Heizkreis A") - consistent with "0 = no cross-
-  circuit routing configured" but not yet confirmed, since no data point with the combined ("A
-  und B" / "C und D") option selected has been observed live yet. Still `writable: false` until
-  that's confirmed.
+  at raw 0 - no contradiction across any of the four.
+* Raumeinfluss auf (fields `einflAauf`/`einflBauf`/`einflCauf`/`einflDauf`, statename
+  `RaumeinflussAuf` per Heizkreis - which circuit(s) that circuit's own room-sensor reading is
+  applied to; options are "kein Einfluss" / "Heizkreis A" / "Heizkreis B" / "Heizkreis A und B"
+  for the A/B pair, "kein Einfluss" / "Heizkreis C" / "Heizkreis D" / "Heizkreis C und D" for the
+  C/D pair): **partially** resolved as of 2026-12-23 - 0 = the circuit's own name (confirmed only
+  for Heizkreis-A, set to "Einfluss auf: Heizkreis A", reading raw 0), 3 = kein Einfluss (confirmed
+  independently on Heizkreis-B, -C and -D, each set to "kein Einfluss" on the real panel, all
+  reading raw 3 - consistent with each other and with those same three circuits' already-confirmed
+  "kein Raumfuehler" `RaumeinflussVon` value, i.e. no physical room sensor assigned to any of
+  them). This corrects an earlier (December 2026) note here claiming every live data point so far
+  read raw 0 regardless of the panel's text - that observation did not hold up once Klaus checked
+  B/C/D specifically against "kein Einfluss" and got 3, not 0, each time. Klaus' own strong
+  suspicion for the remaining two options - 1 = the paired partner circuit ("Heizkreis B"/"Heizkreis
+  D"), 2 = both circuits together ("Heizkreis A und B"/"Heizkreis C und D") - fits the pattern (0
+  and 3 are now both confirmed, so only the middle two remain), but has no live data point behind
+  it yet, so `states` only maps 0 and 3 for now; 1 and 2 show as the bare number until a panel set
+  to the paired circuit or the combined option is read back and confirms (or corrects) the guess.
+  Still `writable: false` until that's done.
 
 Every other writable field in most bundled versions intentionally has no `min`/`max` set, because
 no verified hardware range is available.

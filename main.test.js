@@ -241,6 +241,20 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         });
     });
 
+    it('sets a per-field common.states mapping for a PARTIALLY confirmed enum (RaumeinflussAuf), leaving the unconfirmed raw values out rather than guessing', async () => {
+        session.hooks.onVersion('idm701100');
+        await flush();
+        await flush();
+
+        // Klaus, 2026-12-23: only raw 0 (the circuit's own name) and raw 3 ("kein Einfluss") are
+        // confirmed by live data so far - raw 1/2 (the paired partner / both circuits) are his own
+        // strong suspicion, not yet backed by a data point, so they must NOT appear here.
+        expect(adapter.objects.get(`${adapter.namespace}.Heizkreis-A.RaumeinflussAuf`).common.states)
+            .to.deep.equal({ '0': 'Heizkreis A', '3': 'kein Einfluss' });
+        expect(adapter.objects.get(`${adapter.namespace}.Heizkreis-B.RaumeinflussAuf`).common.states)
+            .to.deep.equal({ '0': 'Heizkreis B', '3': 'kein Einfluss' });
+    });
+
     it('logs which firmware versions have a data block definition available, once ready', () => {
         const infoCall = adapter.log.info.getCalls().find(c => /data block definitions available for/.test(c.args[0]));
         expect(infoCall, 'expected a log.info call listing the available versions').to.exist;

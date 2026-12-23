@@ -311,7 +311,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 33
+                    "function": 33,
+                    "states": {
+                        "0": "Heizkreis A",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.MischerVorhanden",
@@ -500,7 +504,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 34
+                    "function": 34,
+                    "states": {
+                        "0": "Heizkreis B",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.MischerVorhanden",

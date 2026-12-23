@@ -363,3 +363,18 @@ Werten verglichen:
   gezogene Schlüsse bzw. liefern zusätzlichen Kontext für den noch offenen Kühlungs-Test im
   Sommer. Die PDFs selbst liegen nur bei Klaus lokal (IDM-Originalunterlagen, nicht Teil dieses
   Repos).
+
+- **Nachtrag (23. Dezember 2026) - `RaumeinflussAuf` teilweise aufgelöst, und eine eigene frühere
+  Notiz korrigiert:** `lib/datablocks/README.md` behauptete bisher, jeder bisher gesehene
+  Live-Datenpunkt für `RaumeinflussAuf` habe Rohwert 0 gezeigt, egal ob am Bedienteil "kein
+  Einfluss" oder der Kreis selbst eingestellt war - das hat sich bei genauerem Nachprüfen als
+  falsch herausgestellt. Klaus hat jetzt vier konkrete Datenpunkte: Heizkreis A steht auf "Ziel:
+  A" und zeigt Rohwert 0; Heizkreis B, C und D stehen alle auf "kein Einfluss" und zeigen
+  übereinstimmend Rohwert 3 - passend dazu, dass genau diese drei Kreise auch bei
+  `RaumeinflussVon` schon als "kein Raumfühler" bestätigt sind (kein physischer Raumfühler
+  zugeordnet, also konsequenterweise auch kein Ziel für dessen Einfluss). Damit sind 0 = eigener
+  Kreis und 3 = kein Einfluss bestätigt und als `states`-Zuordnung in allen Datenblock-Dateien
+  hinterlegt. Klaus vermutet zusätzlich 1 = der jeweils andere Kreis des Paares, 2 = beide Kreise
+  gemeinsam - plausibel (die Lücke zwischen den jetzt bestätigten Randwerten 0 und 3), aber ohne
+  eigenen Live-Datenpunkt, deshalb bewusst nicht in `states` übernommen. `writable` bleibt `false`,
+  bis auch das geklärt ist.

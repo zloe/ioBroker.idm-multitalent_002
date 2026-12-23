@@ -311,7 +311,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 33
+                    "function": 33,
+                    "states": {
+                        "0": "Heizkreis A",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussAuf",
@@ -320,7 +324,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 34
+                    "function": 34,
+                    "states": {
+                        "0": "Heizkreis B",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.irgendwas",
@@ -466,7 +474,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 76
+                    "function": 76,
+                    "states": {
+                        "0": "Heizkreis C",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.RaumeinflussAuf",
@@ -475,7 +487,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 77
+                    "function": 77,
+                    "states": {
+                        "0": "Heizkreis D",
+                        "3": "kein Einfluss"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.Raumeinfluss",
