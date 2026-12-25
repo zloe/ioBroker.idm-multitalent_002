@@ -255,6 +255,17 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             .to.deep.equal({ '0': 'Heizkreis B', '3': 'kein Einfluss' });
     });
 
+    it('sets common.states on the plain Raumeinfluss on/off toggle too (0 = aus, 1 = ein)', async () => {
+        session.hooks.onVersion('idm701100');
+        await flush();
+        await flush();
+
+        expect(adapter.objects.get(`${adapter.namespace}.Heizkreis-A.Raumeinfluss`).common.states)
+            .to.deep.equal({ '0': 'aus', '1': 'ein' });
+        expect(adapter.objects.get(`${adapter.namespace}.Heizkreis-B.Raumeinfluss`).common.states)
+            .to.deep.equal({ '0': 'aus', '1': 'ein' });
+    });
+
     it('logs which firmware versions have a data block definition available, once ready', () => {
         const infoCall = adapter.log.info.getCalls().find(c => /data block definitions available for/.test(c.args[0]));
         expect(infoCall, 'expected a log.info call listing the available versions').to.exist;

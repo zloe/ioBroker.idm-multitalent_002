@@ -137,7 +137,7 @@ definition (if any) is kept in that case rather than guessing which one to use.
 The protocol itself was reverse-engineered (RS422 sniffing, no official iDM documentation
 exists) - see the main README's Developer manual section for sources. The following ranges are
 the only ones that could be sourced with confidence, from comments already in the codebase, and
-are pre-filled in the bundled files. As of 2.4.23, every one of them is also wired in as an actual
+are pre-filled in the bundled files. As of 2.4.24, every one of them is also wired in as an actual
 `states` mapping (see "File shape" above), so ioBroker's admin/visualization UI shows the German
 text below directly instead of the bare number - except the still-unconfirmed raw value `3` for
 `Mischervorhanden`, and raw values `1`/`2` of `RaumeinflussAuf` further below, which remain exactly
@@ -154,6 +154,9 @@ that: unconfirmed, and therefore left out of `states` on purpose rather than gue
 * Funktion externer Kontakt (field `telkontakt`): 0 = Betriebsartumschaltung (auf
   Dauernennbetrieb und Freigabe Speicherladung), 1 = direkte WP Steuerung, 2 =
   Rundsteuerempfaenger
+* Raumeinfluss (fields `einfluss_A`/`einfluss_B`/`Einfluss_C`/`Einfluss_D`, statename
+  `Raumeinfluss` per Heizkreis - the on/off toggle itself, not `RaumeinflussVon`/`RaumeinflussAuf`
+  below): 0 = aus, 1 = ein. Klaus, 2026-12-25.
 * Raumeinfluss von (fields `RaumeinflussVon` per Heizkreis): 0 = vom Bediengeraet, 1 = vom
   Raumgeraet, 2 = kein Raumfuehler - resolved from four live data points on Klaus' S_H726100
   (panel photos cross-checked against the ioBroker object values at the same moment, December
