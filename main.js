@@ -257,10 +257,12 @@ class IdmMultitalent002 extends utils.Adapter {
         // under re-ask backoff, could take the better part of a minute; several writes queued close
         // together (as happens while testing a field) then drained one at a time, each still fully
         // visible via this method in between - exactly the "reverts, then eventually shows the
-        // right value" symptom, with nothing actually lost. Fixed the same day by letting a queued
-        // write interleave BETWEEN an in-progress collection's own re-asks instead of only at its
-        // very end (see that method's own comment) - this debug line is kept as a permanent, cheap
-        // way to see exactly when and in what order a state's value actually changes from here.
+        // right value" symptom, with nothing actually lost. Fixed the same day by having a queued
+        // write make an in-progress collection give up on itself early instead of waiting out the
+        // rest of it (see that method's own comment, including why an earlier same-day attempt that
+        // instead paused and resumed the collection in place had to be reverted) - this debug line
+        // is kept as a permanent, cheap way to see exactly when and in what order a state's value
+        // actually changes from here.
         const previous = this.lastAckedValue.get(stateName);
         if (previous !== undefined && previous !== value) {
             this.log.debug(`setIDMState: ${stateName} ${previous} -> ${value}`);
