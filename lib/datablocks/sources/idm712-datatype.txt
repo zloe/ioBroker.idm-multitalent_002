@@ -1,0 +1,133 @@
+# Source: user "makki", KNX-User-Forum "idm Wärmepumpe" thread
+# https://knx-user-forum.de/forum/%C3%B6ffentlicher-bereich/knx-eib-forum/1251-idm-w%C3%A4rmepumpe
+# Archived here 2026-12-25 (re-encoded from the original cp1252 upload to UTF-8, content
+# otherwise unchanged) after confirming it is already fully reflected in idm711100.json and
+# idm712100.json (every one of the 120 rows below matches an existing named field there by
+# function id, name, description and size - nothing left to extract from it for those two
+# firmwares' still-unidentified fields). Kept for future cross-referencing - see
+# OPEN_QUESTIONS.md for how this file's block/function-id groupings were used to find a new
+# lead on the Waermepumpe.Ueberhoehung/VorverlegeZeit question on S_H726100.
+#
+# 11 4 Betriebsart HK A: 0 = Automatik-Betrieb (nach Uhrenprogramm), 1 = Dauer-Nennbetrieb, 2 = Dauer-Sparbetrieb, 3 = aus, 4 = Konstanttemperaturbetrieb, 5 = Kühlen
+# 23 4 Betriebsart Warmwasser: 0 = nach Ladeprogramm,1 = dauernd ein,2 = dauernd aus
+Id,Block-Id,Beschreibung,Name,Groesse,Faktor
+1,3,Warmwasser-Sollwert,WW_soll,2,1
+4,3,Sommer-Winter-Umsch.,so_wi_temp,2,1
+12,3,autom. WP Zuschaltung,autowp,1,1
+20,3,WP Zuschaltzeit,zuzeit,2,1
+24,3,Notbetrieb,notbetrieb,1,1
+25,3,Bad-Sommerbetrieb,badsommer,1,1
+48,3,min. Drehzahl HZK-Pumpe,mindrehz,2,1
+55,3,Schichttrennplatte,schichtpl,1,1
+56,3,Puffer vorhanden,puffer,1,1
+57,3,Laufzeit Zirkulation,zirkzeit,2,1
+66,3,gew. HGL-Temperatur,HGL_temp,2,0.1
+67,3,Funktion ext. Kontakt,telkontakt,2,1
+132,3,Restzeit?,restzeit,2,1
+2,4,Frostschutz A,frost_A,1,1
+5,4,Kennlinie HK A,steilheitA,2,1
+6,4,Nenntemp HK A,tagtempA,2,1
+7,4,Spartemp HK A,nachttem_A,2,1
+8,4,Art HK A,fb_A,1,1
+11,4,Betriebsart HK A,betrieb_A,2,1
+14,4,Maxtemp HK A,max_A,2,1
+21,4,Raumeinfluss HK A,einfluss_A,1,1
+23,4,Betriebsart Warmwasser,betrieb_WW,1,1
+26,4,Mintemp HK A,min_A,2,1
+29,4,Anteil Raumeinfluss A,prozent_A,2,1
+31,4,Raumeinfluss A von,sensor_A,1,1
+33,4,Raumeinfluss A auf,einflAauf,1,1
+42,4,HK A mit Mischer,A_misch,1,1
+50,4,Absenkfaktor A,faktor_A,2,1
+52,4,Schnellabsenkung A,absenkA,1,1
+58,4,Konstanttemp A,konst_A,2,1
+3,5,Frostschutz,frost_B,1,1
+13,5,Art des Heizkreises,fb_B,1,1
+15,5,Maximaltemperatur,max_B,2,1
+16,5,Kennlinie,steilheitB,2,1
+17,5,Nenntemperatur,tagtemp_B,2,1
+18,5,Spartemperatur,nachttem_B,2,1
+19,5,Betriebsart,betrieb_B,2,1
+22,5,Raumeinfluss,einfluss_B,1,1
+27,5,Minimaltemperatur,min_B,2,1
+30,5,Anteil Raumeinfluss,prozent_B,2,1
+32,5,Raumeinfluss von,sensor_B,1,1
+34,5,Raumeinfluss auf,einflBauf,1,1
+43,5,mit Mischer,B_misch,1,1
+51,5,Absenkfaktor,faktor_B,2,1
+53,5,Schnellabsenkung,absenkB,1,1
+59,5,Konstanttemperatur,konst_B,2,1
+9,6,WP-Freigabe,wp_fg,1,1
+10,6,wp?,wp,1,1
+35,6,WP Schaltdifferenz,diffwp,2,1
+36,6,WP-Freigabe Kunde,wp_kund,1,1
+37,6,WP Maximaltemp.,WP_max,2,1
+38,6,min. WP Laufzeit,min_LfZt,2,1
+39,6,min. WP Stehzeit,min_StStZt,2,1
+40,6,min. Solewarnung,minsolwarn,2,1
+41,6,max Spreizung,maxSpreiz,2,1
+44,6,min. Solealarm,minsolalrm,2,1
+54,6,Betriebsstundenausgleich,ausgleich,1,1
+60,6,min Soletemp,Sole_min,2,1
+116,7,Relais1 Solepumpe,R_1,1,1
+117,7,Relais2 WP Stufe 1,relais2,1,1
+118,7,Relais3 Mischer A - auf,relais3,1,1
+119,7,Relais4 Mischer A - zu,relais4,1,1
+120,7,Relais5 WP Stufe 2,relais5,1,1
+121,7,Relais6 Pumpe Heizkreis B,relais6,1,1
+122,7,Relais7 Mischer B - auf,relais7,1,1
+123,7,Relais8 Mischer B - zu,relais8,1,1
+124,7,Relais9 Kühlventil,relais9,1,1
+125,7,Relais10 HG-Mischer - auf,relais10,1,1
+126,7,Relais11 HG-Mischer - zu,relais11,1,1
+127,7,Relais12 Zirkulationspumpe,relais12,1,1
+128,7,Relais13 Störmeldeausgang,relais13,1,1
+129,7,Triac Plattentauscherpumpe,triac1,2,1
+130,7,Triac Ladepumpe,triac2,2,1
+131,7,Triac Pumpe Heizkreis A,triac3,2,1
+148,7,Störung Übertemperatur,uebertemp,1,1
+153,7,Telefonkontakt,telefon,1,1
+45,8,Kühlung freig A,cool_onA,1,1
+46,8,Raumtemp. Kühl A,cool_A,2,0.1
+47,8,Schaltdiff. Kühlung A,diffco_A,2,0.1
+49,8,min. Kühlkreistemp A,mincoolA,2,1
+61,8,Raumtemp. Kühlg.,cool_B,2,0.1
+68,8,Kühlkreistemperatur,mincoolB,2,1
+69,8,Schaltdiff. Kühlung,diffco_B,2,0.1
+70,8,Kühlung freigegeben,cool_onB,1,1
+62,9,min. Drehzhal Ladepumpe,mindrehz2,2,1
+102,9,Sekunde,Sekunde,1,1
+103,9,Minute,Minute,1,1
+104,9,Stunde,Stunde,1,1
+105,9,Tag,Tag,1,1
+106,9,Monat,Monat,1,1
+136,9,Jahr,Jahr,2,1
+63,10,Bivalentzuschaltung,bivalzusch,2,1
+64,10,Zuschalttemp.-/zeit,bivaltemp,2,1
+65,10,Bivalentbetriebsart,bivalbetr,2,1
+107,11,Außentemperatur,aussentemp,2,1
+108,11,Zapftemperatur,Zapftemp,2,1
+109,11,Speichertemperatur,Speichtemp,2,1
+111,11,Soll-Vorlauf A,solltemp_A,2,1
+112,11,Soll-Vorlauf B,solltemp_B,2,1
+113,11,WP-Vorlauf,WP_Temp,2,1
+114,11,WP-Rücklauf,WP_RL,2,1
+133,11,Raumtemperatur A,raum_A,2,0.1
+134,11,Raumtemperatur B,raum_B,2,0.1
+149,11,Vorlauf Heizkreis A,Vorl_A,2,1
+150,11,Vorlauf Heizkreis B,Vorl_B,2,1
+152,11,WP_Temp2?,WP_Temp2,2,1
+154,11,HG-Temperatur,hg_temp,2,0.1
+158,11,Sole-Austrittstemp.,Sole_Temp,2,1
+110,12,Sommerbetrieb,sommer,1,1
+115,12,Störung Fühlerdefekt,error3,1,1
+135,12,error1?,error1,1,1
+137,12,Hochdruckstörung,HD_Warn,1,1
+138,12,Niederdruckstörung,ND_Warn,1,1
+139,12,Störung Thermorelais,Thermwarn,1,1
+140,12,Störung Sole zu kalt,Inputwarn,1,1
+141,12,Störung Verhältnis Std/Imp,error4,1,1
+142,12,Störung Spreizung zu hoch,WP_warn,1,1
+146,12,Sperrzeit,sperrzeit,1,1
+147,12,Kühlfuntion,cool,1,1
+151,12,Vorrangschaltung,vorrang,1,1

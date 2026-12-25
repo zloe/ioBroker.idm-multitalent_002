@@ -1,0 +1,106 @@
+# Open questions / working notes
+
+A living scratchpad for open threads on this project that don't belong in the user-facing
+README or in a single commit message - things that would otherwise only exist in chat history
+and get forgotten between sessions. Update this whenever something here gets resolved or a new
+thread opens up; it is not meant to be exhaustive or polished, just current.
+
+## Register identity leads
+
+### `Waermepumpe.Ueberhoehung` (function 41) / `Waermepumpe.VorverlegeZeit` (function 54) on S_H726100
+
+Current state in `lib/datablocks/S_H726100.json`: both `writable: true` with an estimated
+`min`/`max`, inherited (name and position) from `idm701100.json`, where they are `writable: false`
+and otherwise unverified on real hardware.
+
+The problem: extensive byte-finder/read-verify testing on Klaus' own real S_H726100 (Dec 2026)
+never found a clean read-side match for either field at its long-declared offset. This led to the
+current `writable: true` + placeholder `min`/`max` on S_H726100 being a **deliberate, temporary
+probe** (shipped 2.4.34) rather than a confirmed fix: the idea was to write a test value using
+each field's long-standing function id and watch the real control panel for any reaction, since
+that's informative even without a read-side match. See `KNOWN_UNRESOLVED_DIFFERENCES` in
+`lib/idm_datablocks.test.js` for the full detail. **Klaus has not yet reported back the result of
+trying this at the panel.**
+
+New lead (2026-12-25, cross-referencing `lib/datablocks/sources/idm712-datatype.txt`): on
+`idm711100.json`/`idm712100.json`, the *same* function ids (41, 54) are assigned to completely
+different, read-only fields instead - `MaximaleSpreizung` ("max Spreizung") and
+`Betriebsstundenausgleich` respectively - both grouped in the same data block (6) as other
+Sole-Spreizung monitoring fields (`min. Solewarnung`, `min. Solealarm`, `min Soletemp`), nothing to
+do with "Stromsperrung" at all. This fits the read-side test finding nothing: if S_H726100's real
+meaning at these ids is also `MaximaleSpreizung`/`Betriebsstundenausgleich` rather than the
+idm701100-inherited `Ueberhoehung`/`VorverlegeZeit` labels, a write probe looking for a settable
+"Stromsperrung" compensation value would naturally never find a match, because the real field
+is a read-only accumulator/measurement instead.
+
+**Not proven** - different firmware generations can legitimately repurpose the same function id
+for something else, so this is a lead, not a conclusion. Two ways to make progress:
+1. Klaus tries the current `writable: true` probe at the panel - does anything happen at all?
+2. Independent of (1), look for behaviour consistent with `MaximaleSpreizung`/
+   `Betriebsstundenausgleich` instead - e.g. does the byte at that offset track/accumulate on its
+   own (an hours-compensation counter) rather than only changing in response to a write?
+
+Next step: waiting on Klaus for either of the above.
+
+## Source documents
+
+### makki's `idm712-datatype.txt` (KNX-User-Forum)
+
+Uploaded by Klaus 2026-12-25 after I'd mistakenly claimed we were still waiting on it - we
+already had it, and it had already been fully incorporated. Confirmed by cross-checking every one
+of its 120 rows against `idm712100.json`: each matches an existing named field there by function
+id, name, description and size, with zero mismatches. **Nothing further to extract from it** for
+idm711100/idm712100's still-unidentified fields (13 each) - those simply aren't covered by this
+particular document. Archived at `lib/datablocks/sources/idm712-datatype.txt` (re-encoded from the
+original cp1252 upload to UTF-8, content otherwise unchanged) for future cross-referencing - this
+is how the Ueberhoehung/VorverlegeZeit lead above was found.
+
+## Still-unidentified fields (no `statename` / `function: -1`)
+
+As of 2.4.38, fields with no `statename` or `function: -1` per `lib/datablocks/*.json`:
+
+| Firmware    | Unidentified | Total |
+|-------------|--------------|-------|
+| S_H726100   | 38           | 182   |
+| EVR752101   | 20           | 163   |
+| idm701100   | 19           | 128   |
+| idm722100   | 17           | 121   |
+| idm711100   | 13           | 133   |
+| idm712100   | 13           | 133   |
+| idm750100   | 11           | 154   |
+
+Closing these needs either testers with that specific hardware (byte-finder/write-learn/
+read-verify sessions, like the ones that built up S_H726100's own coverage), or an authoritative
+source document like makki's (above) covering the missing ids specifically - no other known
+candidate source document right now.
+
+## Confirmation coverage (S_H726100, Klaus' own firmware)
+
+49 of 144 identified fields (~34%) now carry a persisted `confirmed`/`reviewed` marker (the
+`confirmed` key in `lib/datablocks/S_H726100.json`, backfilled in 2.4.37 from
+`lib/datablocks/confirmed/S_H726100.json` plus ongoing read-verify/write-learn sessions since).
+Growing this further is just a matter of continued day-to-day use of read-verify mode - no
+specific blocker.
+
+## Official ioBroker repository submission - still-open items
+
+Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and 2026-12.
+
+- **Package rename**: `idm-multitalent_002` -> `idm-multitalent-002` (hyphen instead of
+  underscore). iobroker.dev's submission checker hard-blocks the underscore (error E4021).
+  Decided September 2026, never actually carried out in `package.json`/`io-package.json` or on
+  GitHub/npm - this is the hardest blocker since it touches the package identity itself.
+- **Admin UI migration**: `admin/index_m.html` (hand-written Materialize) -> `jsonConfig`. Large,
+  deliberately deferred - not started.
+- **`gulpfile.js` -> `@iobroker/adapter-dev`**: deferred, not started.
+- **eslint-config migration**: done (flat config, `eslint.config.mjs`, in place since before
+  2.4.23).
+
+## Other loose ends (status not confirmed by Klaus as of 2026-12-25)
+
+- EPROM chips pulled from the original installation's Bedienteil ("TERRA-MM 05 07 01") and
+  Steuerung ("TERRA-IO2 05 07 01") - Klaus was planning to build his own Arduino/Raspberry-Pi-based
+  reader (ready-made USB programmers run 50EUR+) to read out the idm701100 firmware's actual
+  register/function-id table directly. Status unknown - ask if this has progressed.
+- Email drafted to iDM directly (requesting official documentation/cooperation) - sent? Status
+  unknown.
