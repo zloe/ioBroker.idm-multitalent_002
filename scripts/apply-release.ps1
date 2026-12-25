@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Applies a Claude-delivered release bundle (idm-multitalent_002-X.Y.Z-full.bundle) to this
+    Applies a Claude-delivered release bundle (idm-multitalent-X.Y.Z.bundle) to this
     repo clone: fetch, fast-forward merge, push main, tag, push tag - in one command instead of
     six typed by hand.
 
@@ -21,8 +21,13 @@
     the tag push) is safe.
 
 .PARAMETER BundlePath
-    Path to the .bundle file to apply. If omitted, the script picks the newest
-    "idm-multitalent_002-*.bundle" file in the repo root.
+    Path to the .bundle file to apply. If omitted, the script picks the newest "idm-multitalent*.bundle"
+    file in the repo root (by LastWriteTime) - this matches both the current naming convention
+    (idm-multitalent-X.Y.Z.bundle, used since 2.4.21) and the older one (idm-multitalent_002-X.Y.Z[-suffix]
+    .bundle, used through 2.4.20 and various one-off feature bundles), so a leftover bundle from before
+    the naming convention changed never gets picked over a newer, correctly-named one just because its
+    name happens to sort differently - 2026-12-25: found stuck on the OLD pattern alone, which meant
+    running this with no argument silently ignored every bundle from 2.4.21 through (at least) 2.4.34.
 
 .PARAMETER DeleteBundleAfter
     If set, deletes the bundle file once it has been fully applied (merged, pushed, tagged).
@@ -34,7 +39,7 @@
     Applies the newest bundle file sitting in the repo root.
 
 .EXAMPLE
-    .\scripts\apply-release.ps1 .\idm-multitalent_002-2.4.14-full.bundle -DeleteBundleAfter
+    .\scripts\apply-release.ps1 .\idm-multitalent-2.4.34.bundle -DeleteBundleAfter
     Applies that specific bundle and removes it afterwards.
 #>
 
@@ -106,11 +111,17 @@ if (git branch --list main-import) {
 # --- find the bundle -----------------------------------------------------------------------------
 
 if (-not $BundlePath) {
-    $newest = Get-ChildItem -Path . -Filter 'idm-multitalent_002-*.bundle' -File |
+    # 'idm-multitalent*.bundle' (not anchored on the "_002-" or "-" that comes right after) matches
+    # BOTH the current naming convention (idm-multitalent-X.Y.Z.bundle, since 2.4.21) and the older
+    # one (idm-multitalent_002-X.Y.Z[-suffix].bundle, through 2.4.20) - selection is by LastWriteTime
+    # regardless, so whichever bundle actually landed most recently wins no matter which era it's
+    # named after. Anchoring on one specific pattern here is exactly what silently broke this for
+    # every release from 2.4.21 onward (see this param's own doc comment above).
+    $newest = Get-ChildItem -Path . -Filter 'idm-multitalent*.bundle' -File |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
     if (-not $newest) {
-        throw 'No bundle path given and no idm-multitalent_002-*.bundle file found in the current directory.'
+        throw 'No bundle path given and no idm-multitalent*.bundle file found in the current directory.'
     }
     $BundlePath = $newest.FullName
     Write-Host "No bundle given - using the newest one found: $($newest.Name)" -ForegroundColor Yellow
