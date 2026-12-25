@@ -250,6 +250,18 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.24 (2026-12-25)
+* (zloe) added a `common.states` display-text mapping for the plain `Raumeinfluss` on/off toggle
+  itself (0 = aus, 1 = ein), alongside the existing mappings for `Betriebsart`, `RaumeinflussVon`
+  and the now-partially-resolved `RaumeinflussAuf`.
+* (zloe) picked up Dependabot's pending `semver` bump (7.8.5 -> 7.8.6 and the nested 6.3.1 ->
+  6.3.2) via `npm update` rather than merging its stale PR branch directly - that branch had been
+  cut long before the 2.4.x line and would have reverted a lot of unrelated history if merged
+  as-is. The three other open Dependabot PRs at the time (`cross-spawn` to 7.1.2, `@iobroker/
+  testing` to 6.3.3, `node-forge` to 1.4.2) turned out to already be superseded - the lockfile
+  already resolved each of those to an equal or newer version - so nothing needed to change for
+  them; they can be closed on GitHub as already satisfied.
+
 ### 2.4.23 (2026-12-23)
 * (zloe) partially resolved `RaumeinflussAuf` (which heating circuit(s) a circuit's own room-sensor
   reading is routed to): raw `0` confirmed as "the circuit's own name" and raw `3` as "kein
