@@ -1087,7 +1087,18 @@
          * later column - `backToStart` is true when the LAST available reading matches the FIRST
          * available one again (Klaus' own round-trip criterion: "wenn sich dann immer nur genau
          * eine position entsprechend ändert haben wir was gefunden").
-         * @returns {Array<{block: string, offset: number, values: Array<string|null>, backToStart: boolean}>}
+         *
+         * `consistent`/`inconsistent` - added 2026-12-25, Klaus: "auch wenn sie nicht 1:1
+         * entsprechen müssen gleiche werte wieder gleich abgebildet werden" - a stronger, more
+         * general version of backToStart that also works when the panel was set to the same value
+         * more than twice (not just at the very start and the very end): snapshots are grouped by
+         * their own (trimmed) label text, and for every label used at least twice, every available
+         * byte at this offset must be identical for `consistent` to hold - any label where the byte
+         * differs between repeats rules this offset OUT (`inconsistent`) even if it happened to
+         * match at the first/last position by coincidence (ambient sensor noise can do that). Needs
+         * at least one label repeated with 2+ available readings to say anything at all; otherwise
+         * neither flag is set and only `backToStart` (if true) is shown, same as before.
+         * @returns {Array<{block: string, offset: number, values: Array<string|null>, backToStart: boolean, consistent: boolean, inconsistent: boolean}>}
          */
         function byteFinderDiff(item) {
             var blockIds = [];
@@ -1097,6 +1108,7 @@
                 });
             });
             blockIds.sort();
+            var labels = item.snapshots.map(function (s) { return (s.label || '').trim(); });
             var rows = [];
             blockIds.forEach(function (block) {
                 var perSnapshot = item.snapshots.map(function (snap) {
@@ -1115,11 +1127,23 @@
                     var firstIdx = values.findIndex(function (v) { return v !== null; });
                     var lastIdx = -1;
                     for (var k = values.length - 1; k >= 0; k--) { if (values[k] !== null) { lastIdx = k; break; } }
+
+                    var byLabel = {};
+                    labels.forEach(function (l, i) {
+                        if (!l || values[i] === null) return;
+                        (byLabel[l] = byLabel[l] || []).push(values[i]);
+                    });
+                    var repeatedGroups = Object.keys(byLabel).map(function (l) { return byLabel[l]; }).filter(function (g) { return g.length >= 2; });
+                    var inconsistent = repeatedGroups.some(function (g) { return g.some(function (v) { return v !== g[0]; }); });
+                    var consistent = !inconsistent && repeatedGroups.length > 0;
+
                     rows.push({
                         block: block,
                         offset: pos / 2,
                         values: values,
-                        backToStart: firstIdx !== lastIdx && values[firstIdx] === values[lastIdx]
+                        backToStart: firstIdx !== lastIdx && values[firstIdx] === values[lastIdx],
+                        consistent: consistent,
+                        inconsistent: inconsistent
                     });
                 }
             });
@@ -1132,6 +1156,19 @@
 
         function byteFinderFormatValue(hex) {
             return hex === null ? '-' : (hex + ' (' + byteFinderHexByteToDec(hex) + ')');
+        }
+
+        /** Picks the one tag to show for a byteFinderDiff() row, strongest evidence first:
+         * inconsistent (ruled out - the same panel value gave a different byte on a repeat, so this
+         * offset isn't it, whatever backToStart might have suggested) beats consistent (same panel
+         * value always gave the same byte, across at least one repeat - Klaus: "gleiche werte
+         * müssen gleich abgebildet werden") beats plain backToStart (only the very first and very
+         * last captures matched, no repeat was tested in between). */
+        function byteFinderRowTag(row) {
+            if (row.inconsistent) return { cls: 'byteFinderDiffNoise', key: 'ruled out (inconsistent)' };
+            if (row.consistent) return { cls: 'byteFinderDiffConfirmed', key: 'consistent' };
+            if (row.backToStart) return { cls: 'byteFinderBackToStart', key: 'back to start' };
+            return { cls: '', key: '' };
         }
 
         function renderByteFinderItems() {
@@ -1230,14 +1267,15 @@
                         $diffTable.append($diffHead);
                         var $diffBody = $('<tbody></tbody>');
                         diff.forEach(function (row) {
+                            var tag = byteFinderRowTag(row);
                             var $row = $('<tr></tr>');
-                            if (row.backToStart) $row.addClass('byteFinderBackToStart');
+                            if (tag.cls) $row.addClass(tag.cls);
                             $row.append($('<td></td>').text(row.block));
                             $row.append($('<td></td>').text(row.offset));
                             row.values.forEach(function (v) {
                                 $row.append($('<td></td>').text(byteFinderFormatValue(v)));
                             });
-                            $row.append($('<td></td>').text(row.backToStart ? _('back to start') : ''));
+                            $row.append($('<td></td>').text(tag.key ? _(tag.key) : ''));
                             $diffBody.append($row);
                         });
                         $diffTable.append($diffBody);
@@ -1265,10 +1303,12 @@
                 var diff = byteFinderDiff(item);
                 var diffHeader = '<th>block</th><th>offset</th>' + labels.map(function (l) { return '<th>' + escapeHtml(l) + '</th>'; }).join('') + '<th></th>';
                 var diffRows = diff.map(function (row) {
-                    return '<tr' + (row.backToStart ? ' class="back-to-start"' : '') + '>' +
+                    var tag = byteFinderRowTag(row);
+                    var rowClass = tag.key === 'ruled out (inconsistent)' ? 'noise' : (tag.key === 'consistent' ? 'confirmed' : (tag.key === 'back to start' ? 'back-to-start' : ''));
+                    return '<tr' + (rowClass ? ' class="' + rowClass + '"' : '') + '>' +
                         '<td>' + escapeHtml(row.block) + '</td><td>' + row.offset + '</td>' +
                         row.values.map(function (v) { return '<td>' + byteFinderFormatValue(v) + '</td>'; }).join('') +
-                        '<td>' + (row.backToStart ? 'back to start' : '') + '</td>' +
+                        '<td>' + tag.key + '</td>' +
                         '</tr>';
                 }).join('\n');
                 return '<h2>Block ' + escapeHtml(item.fromBlock) + '&ndash;' + escapeHtml(item.toBlock) + (item.note ? ' &mdash; ' + escapeHtml(item.note) : '') + '</h2>\n' +
@@ -1290,11 +1330,13 @@
                 'tr.outcome-rejected { background: #f5f5f5; color: #888; }\n' +
                 'tr.outcome-timeout, tr.outcome-error { background: #ffecec; }\n' +
                 'tr.back-to-start { background: #c8f7c8; font-weight: bold; }\n' +
+                'tr.confirmed { background: #4caf50; color: #fff; font-weight: bold; }\n' +
+                'tr.noise { background: #fff3e0; color: #b45309; text-decoration: line-through; }\n' +
                 '</style>\n</head>\n<body>\n' +
                 '<h1>idm-multitalent_002 byte finder</h1>\n' +
                 '<p>Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
                 (sections || '<p>No items captured in this session.</p>') + '\n' +
-                '<p>A row marked "back to start" changed together with the panel and then returned to its original value once reverted - exactly the sign of a field\'s real byte position, independent of whatever lib/datablocks/*.json currently declares for it (or whether it declares anything there at all yet). Use the block/offset and the values shown to correct (or add) that field there.</p>\n' +
+                '<p>A row marked "consistent" (solid green) had at least one panel value entered more than once, and every repeat read back the exact same byte at that offset - the strongest evidence this tool can give that a byte position is a field\'s real one, independent of whatever lib/datablocks/*.json currently declares for it (or whether it declares anything there at all yet). "back to start" (light green) is weaker: only the very first and very last capture matched, with no repeat tested in between. A row marked "ruled out (inconsistent)" (struck through) looked promising - it changed, and may even have matched at the start and the end - but the same panel value read back a <em>different</em> byte on a repeat, so it cannot be this field; move on to the next candidate. Use the block/offset and the values shown to correct (or add) that field in lib/datablocks/*.json.</p>\n' +
                 '</body>\n</html>\n';
         }
 
@@ -1420,7 +1462,7 @@
             <div class="row">
                 <div class="col s12">
                     <h6 class="translate">Byte finder: pin down a field's real byte position</h6>
-                    <p class="translate">For investigating a field whose byte position - or even which data block it lives in - is wrong, unknown, or just being double-checked: add a block range below (if you have no idea at all which block, the same '00'-'20' default used for investigating an unsupported firmware is a fine starting point - widen it if needed), capture a scan, change that setting at the physical panel, capture another scan - and, ideally, change it back and scan once more. Any byte offset that changes together with the panel and lands back on its original value once you revert is almost certainly that field's real position, independent of whatever the current data block definition happens to declare (or whether anything is declared for it at all yet). Work through as many fields as you like in one sitting, then download one report covering everything, to use when correcting lib/datablocks/*.json.</p>
+                    <p class="translate">For investigating a field whose byte position - or even which data block it lives in - is wrong, unknown, or just being double-checked: add a block range below (if you have no idea at all which block, the same '00'-'20' default used for investigating an unsupported firmware is a fine starting point - widen it if needed), capture a scan, change that setting at the physical panel, capture another scan - and, ideally, change it back and scan once more. Any byte offset that changes together with the panel and lands back on its original value once you revert is a candidate, independent of whatever the current data block definition happens to declare (or whether anything is declared for it at all yet) - but ambient sensor readings drift on their own too, so with just a start/end round trip more than one offset can look promising. For a firm answer, revisit the SAME panel value more than once (not necessarily right after each other - '2, 3, 4, 2, 3' works as well as '2, 3, 2'), typing the exact same text into 'Panel shows now' each time: a real field's byte reads back identical every time its value repeats, while a merely coincidental one won't, and gets struck through as ruled out. Work through as many fields as you like in one sitting, then download one report covering everything, to use when correcting lib/datablocks/*.json.</p>
                 </div>
                 <div class="col s3 input-field">
                     <input type="text" id="byteFinderNewFrom" value="00" maxlength="2" />

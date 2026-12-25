@@ -196,10 +196,30 @@ label > i[title] {
 }
 /* A diff row that changed together with the panel AND landed back on its original value once
    reverted - Klaus' own round-trip criterion for "we found it", so this is the one color on the
-   whole page that means "stop looking, this is almost certainly the real byte position". */
+   whole page that means "stop looking, this is almost certainly the real byte position". Kept as
+   the weaker of the two positive signals now that byteFinderDiffConfirmed exists below (only the
+   very first/last capture were compared here, not every repeat of a value). */
 .byteFinderDiffTable tr.byteFinderBackToStart {
     background: #c8f7c8;
     font-weight: bold;
+}
+/* Stronger than byteFinderBackToStart - added 2026-12-25, Klaus: "auch wenn sie nicht 1:1
+   entsprechen müssen gleiche werte wieder gleich abgebildet werden": every time this offset's
+   panel value was repeated (not just at the start and the end), the byte read back identical. The
+   closest thing on this page to a confirmed answer. */
+.byteFinderDiffTable tr.byteFinderDiffConfirmed {
+    background: #4caf50;
+    color: #fff;
+    font-weight: bold;
+}
+/* The opposite finding, just as useful: this offset DID change, but a repeated panel value read
+   back a different byte on at least one repeat - ruled out, even if it happened to match at the
+   very first/last capture by coincidence (ambient sensor noise can do that). Struck through so it
+   reads as "eliminated", not as a result to chase further. */
+.byteFinderDiffTable tr.byteFinderDiffNoise {
+    background: #fff3e0;
+    color: #b45309;
+    text-decoration: line-through;
 }
 .byteFinderDiffGood {
     color: #2e7d32;
