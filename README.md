@@ -250,6 +250,17 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.36 (2026-12-25)
+* (zloe) Fixed the 4 moderate GitHub Dependabot advisories (glob/minimatch, pulled in
+  transitively via mocha/@iobroker/testing and via eslint's config-array) by pinning both
+  packages to patched versions via an npm "overrides" entry (`npm audit` now reports 0
+  vulnerabilities). All four affected packages are devDependencies only - the published
+  adapter (lib/, main.js, io-package.json) never included them, so this never affected any
+  installed adapter instance. Also fixed a `tsc --noEmit` regression 2.4.33 introduced in
+  `markFieldConfirmed()` (a `let`-then-reassign loop that `strictNullChecks` narrowed to
+  `never`), found while double-checking this change with `npm run check` - not part of
+  `npm test`, so it had gone unnoticed.
+
 ### 2.4.35 (2026-12-25)
 * (zloe) Fixed `scripts/apply-release.ps1`: running it with no argument only matched bundles
   named the old way (`idm-multitalent_002-*.bundle`), silently missing every release shipped
