@@ -250,6 +250,19 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.27 (2026-12-25)
+* (zloe) reverted 2.4.26's "pause an in-progress multi-block collection in place, run the write,
+  then resume it with a bare re-ask" approach: against Klaus's real S_H726100 hardware this
+  produced a recurring `data content request error, retry whole request.` (E1/E2) on the resumed
+  request - harmless (the write still got through, self-healing via the existing error-recovery
+  resync) but an unnecessary extra round trip every time, and not a risk worth keeping on real
+  control electronics. A queued write now instead makes an in-progress collection give up on
+  itself early - reusing the exact same, already hardware-proven code path as a normal give-up
+  after too many re-asks - rather than pausing and resuming it; the write is only ever sent once
+  that give-up has fully completed, never interleaved into a still-open exchange. The interrupted
+  group is also marked as due again immediately (rather than waiting out its own minimum interval)
+  so it doesn't lose responsiveness compared to 2.4.26.
+
 ### 2.4.26 (2026-12-25)
 * (zloe) a write queued while a multi-block collection (sensor or settings) is still in progress
   now gets a slot between that collection's own re-asks instead of waiting for it to finish or
