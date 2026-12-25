@@ -250,6 +250,17 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.33 (2026-12-25)
+* (zloe) Read-verify mode's confirmations are now persisted: the moment a field reaches
+  "confirmed" (a setting) or "reviewed" (a sensor), that status is written straight into
+  the data blocks definition file for the connected firmware version, and a fresh adapter
+  start seeds the field's bookkeeping from it instead of starting back at "pending".
+  Klaus: "haben wir nicht ein flag ob ein datenpunkt bestätigt korrekt ist?" and, confirming
+  the feature: "ja, das hatten wir doch shcon mal besprochen, also es soll persitiert werden
+  ob ein datenpunkt in ordnung ist, damit wir nicht immer das gleiche wieder manuell
+  nachstellen versuchen." Only the two terminal outcomes are ever persisted this way -
+  "investigate"/"ignored"/"pending" remain session-only triage states, same as before.
+
 ### 2.4.32 (2026-12-25)
 * (zloe) "Byte finder" now flags each changed byte offset as "consistent" or "ruled out
   (inconsistent)" whenever a panel value is revisited more than once in a session - a
