@@ -250,6 +250,19 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.32 (2026-12-25)
+* (zloe) "Byte finder" now flags each changed byte offset as "consistent" or "ruled out
+  (inconsistent)" whenever a panel value is revisited more than once in a session - a
+  stronger, more general version of the earlier start/end-only "back to start" check.
+  Klaus, after the Überhöhung/Vorverlegezeit tests came back inconclusive and a full
+  00-FF block scan confirmed this firmware has exactly the 11 known blocks (03-0D) and
+  nothing else: "auch wenn sie nicht 1:1 entsprechen müssen gleiche werte wieder gleich
+  abgebildet werden, d.h. ich könnte 2 runden machen, wenn es dann keine übereinstimmung
+  gibt dann muss der wert fehlen". Ambient sensor blocks drift between captures on their
+  own, so with only one round trip more than one offset can look promising; revisiting
+  the same panel value a second time (e.g. "2, 3, 4, 2, 3" instead of just "2, 3, 2") now
+  actively rules out the ones that only coincidentally matched.
+
 ### 2.4.31 (2026-12-25)
 * (zloe) two usability fixes for "Byte finder" (2.4.28/2.4.29) from Klaus' real-world use: an
   item's block range can now be edited at any time, not just before its first scan - "ich kann nach
