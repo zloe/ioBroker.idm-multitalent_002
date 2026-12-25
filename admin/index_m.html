@@ -1266,30 +1266,39 @@
         <!-- Five tabs rather than one long scrolling page: "Settings" for the ordinary connection
         config (rarely touched once set up), "Data block scan (new firmware)" for investigating an
         unsupported/incompletely-supported firmware, "Byte finder" for pinning down one field's real
-        byte offset across a whole series of before/after/revert scans in one sitting (added
-        2026-12-25 - Klaus: "ich hätte trotzdem gerne ein eigenes tab dafür, wo man in einer session
-        gleich ein paar werte erledigen kann mit texteingabe und man mit einem download report
-        button alles aus der session bekommt fürs daten definition anpassen" - this reuses the exact
-        same startBlockScan/getBlockScanProgress commands as "Data block scan" above, just scoped to
-        one block per item and kept around across several scans so they can be diffed against each
-        other, so nothing on the adapter side had to change for it), "Read-check (confirm values)"
-        for read-verify mode - confirming a field's definition by comparing it against a value Klaus
-        set or read himself at the physical panel, and "EXPERT MODE: write test" for write-learn
-        mode - split into its own tab since it actually writes real test values to the connected
-        heat pump, unlike the other four, which are purely read-only. Ordered by increasing
-        risk/invasiveness: view settings, read-only scan, read-only byte-offset finder, read-only
-        manual verification, then the one tool that writes anything. Each of these can grow a
-        sizeable results table that wants the full page height to itself rather than competing with
-        the settings fields above it for room. M.Tabs.init() (see load() below) wires the
-        <ul class="tabs"> to these five panels by their id. -->
+        byte offset (block AND offset both potentially unknown) across a whole series of
+        before/after/revert scans over a block range, covering as many fields as you like in one
+        sitting (added 2026-12-25 - Klaus: "ich hätte trotzdem gerne ein eigenes tab dafür, wo man in
+        einer session gleich ein paar werte erledigen kann mit texteingabe und man mit einem
+        download report button alles aus der session bekommt fürs daten definition anpassen" - this
+        reuses the exact same startBlockScan/getBlockScanProgress commands as "Data block scan"
+        above, just kept around across several scans so they can be diffed against each other, so
+        nothing on the adapter side had to change for it), "Read-check (confirm values)" for
+        read-verify mode - confirming a field's definition by comparing it against a value Klaus set
+        or read himself at the physical panel, and "EXPERT MODE: write test" for write-learn mode -
+        split into its own tab since it actually writes real test values to the connected heat pump,
+        unlike the other four, which are purely read-only. Ordered by increasing risk/invasiveness:
+        view settings, read-only scan, read-only byte-offset finder, read-only manual verification,
+        then the one tool that writes anything. Each of these can grow a sizeable results table that
+        wants the full page height to itself rather than competing with the settings fields above it
+        for room. M.Tabs.init() (see load() below) wires the <ul class="tabs"> to these five panels
+        by their id.
+
+        IMPORTANT, found the hard way on 2026-12-25 when the 5th tab ("EXPERT MODE: write test")
+        silently became unreachable the moment it was added: each <li> below needs a Materialize
+        grid "col sN" class, same as a row's immediate children use everywhere else on this page,
+        and this particular <ul> relies on those N values actually summing to 12 for
+        all tabs to render and stay clickable (this was 4x "col s3" before this tab existed, which
+        is why it went unnoticed for so long) - go over EVERY "col sN" below and make sure they
+        still sum to 12 before adding, removing, or resizing a tab. -->
         <div class="row">
             <div class="col s12">
                 <ul class="tabs">
-                    <li class="tab col s3"><a class="active translate" href="#tabSettings">Settings</a></li>
+                    <li class="tab col s2"><a class="active translate" href="#tabSettings">Settings</a></li>
                     <li class="tab col s3"><a class="translate" href="#tabDatablockScan">Data block scan (new firmware)</a></li>
-                    <li class="tab col s3"><a class="translate" href="#tabByteFinder">Byte finder (find a field)</a></li>
+                    <li class="tab col s2"><a class="translate" href="#tabByteFinder">Byte finder (find a field)</a></li>
                     <li class="tab col s3"><a class="translate" href="#tabReadVerify">Read-check (confirm values)</a></li>
-                    <li class="tab col s3"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
+                    <li class="tab col s2"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
                 </ul>
             </div>
         </div>
