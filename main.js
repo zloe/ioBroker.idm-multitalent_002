@@ -248,15 +248,19 @@ class IdmMultitalent002 extends utils.Adapter {
     setIDMState(stateName, value) {
         // Debug-only, and only logged when the value actually changes (not on every sweep's
         // re-confirmation of an unchanged field, which would be far too noisy) - added 2026-12-25
-        // to chase down a reported race: changing a writable state (e.g. Heizkreis-A.Nenntemperatur)
-        // directly in the Objects view sometimes "snaps back" to the old value, then usually takes
-        // on a second try. Suspected cause: a settings-block read that was already in flight when
-        // the write got enqueued still delivers its (stale, pre-write) value afterwards via this
-        // same method, overwriting the just-edited state with ack=true before the enqueued write is
-        // even sent - see enqueueWrite()'s settingsRefreshNeededAfterWrite comment, which already
-        // flags the related timing concern this method has no visibility into on its own. This line
-        // is the only way to see, after the fact, whether an incoming value here is what reverted a
-        // field the user had just changed.
+        // to chase down a reported symptom: changing a writable state (e.g.
+        // Heizkreis-A.Nenntemperatur) directly in the Objects view sometimes "snaps back" to the
+        // old value, then usually takes on a second try. Root cause, confirmed from this very log
+        // line against real debug logs: not a race, just a slow write-queue drain rate - a queued
+        // write used to only get a turn once an ENTIRE multi-block collection (sensor or settings)
+        // either finished or gave up (lib/idm-session.js's handleMultiBlockDataReply()), which,
+        // under re-ask backoff, could take the better part of a minute; several writes queued close
+        // together (as happens while testing a field) then drained one at a time, each still fully
+        // visible via this method in between - exactly the "reverts, then eventually shows the
+        // right value" symptom, with nothing actually lost. Fixed the same day by letting a queued
+        // write interleave BETWEEN an in-progress collection's own re-asks instead of only at its
+        // very end (see that method's own comment) - this debug line is kept as a permanent, cheap
+        // way to see exactly when and in what order a state's value actually changes from here.
         const previous = this.lastAckedValue.get(stateName);
         if (previous !== undefined && previous !== value) {
             this.log.debug(`setIDMState: ${stateName} ${previous} -> ${value}`);
