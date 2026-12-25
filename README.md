@@ -250,6 +250,16 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.31 (2026-12-25)
+* (zloe) two usability fixes for "Byte finder" (2.4.28/2.4.29) from Klaus' real-world use: an
+  item's block range can now be edited at any time, not just before its first scan - "ich kann nach
+  dem 1. scan die blöcke nicht mehr ändern, das wäre sinnvoll um den scan einzuschränken wenn man
+  dann schon eine starke vermutung hat" - so narrowing down to a couple of suspect blocks once the
+  diff table shows them no longer means starting a new item; and the "Scan" button is now disabled
+  until the label field holds something new (non-blank, different from the previous capture) -
+  "das ADD soll nur gehen wenn man was neues im text feld eingegeben hat" - preventing a stale or
+  empty label from producing a capture indistinguishable from the one before it in the report.
+
 ### 2.4.30 (2026-12-25)
 * (zloe) fixed the admin UI's tab bar: adding "Byte finder" in 2.4.28 made it five tabs without
   adjusting their Materialize grid column widths, which still summed to 15 instead of 12 - Klaus'
