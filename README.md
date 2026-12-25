@@ -250,6 +250,14 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.35 (2026-12-25)
+* (zloe) Fixed `scripts/apply-release.ps1`: running it with no argument only matched bundles
+  named the old way (`idm-multitalent_002-*.bundle`), silently missing every release shipped
+  since 2.4.21 under the current `idm-multitalent-X.Y.Z.bundle` naming - found live when
+  Klaus ran it right after receiving 2.4.34 ("ich rufe das script auf das du mitgeschrieben
+  hast"). Now matches both naming conventions, still picking whichever file is actually
+  newest.
+
 ### 2.4.34 (2026-12-25)
 * (zloe) Three fields byte-finder confirmed today as exact matches for their current
   declaration - Waermepumpe.Maximaltemperatur, Waermepumpe.MaximaleSpreizung,
