@@ -250,6 +250,13 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.25 (2026-12-25)
+* (zloe) added debug-level logging in `setIDMState()` that records when a state's value changes
+  from what was last confirmed - added to help investigate a reported issue where editing a
+  writable state directly in the Objects view (e.g. `Heizkreis-A.Nenntemperatur`) sometimes
+  reverts to the old value, usually taking effect only on a second attempt. No behavior change;
+  only visible once the adapter instance's log level is set to `debug`.
+
 ### 2.4.24 (2026-12-25)
 * (zloe) added a `common.states` display-text mapping for the plain `Raumeinfluss` on/off toggle
   itself (0 = aus, 1 = ein), alongside the existing mappings for `Betriebsart`, `RaumeinflussVon`
