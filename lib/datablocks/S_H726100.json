@@ -38,7 +38,11 @@
                     "writable": true,
                     "function": 1,
                     "min": 5,
-                    "max": 75
+                    "max": 75,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizung.SommerWinterUmschaltTemp",
@@ -192,7 +196,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 5
+                    "function": 5,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Nenntemperatur",
@@ -203,7 +211,11 @@
                     "writable": true,
                     "function": 6,
                     "min": 5,
-                    "max": 35
+                    "max": 35,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Spartemperatur",
@@ -214,7 +226,11 @@
                     "writable": true,
                     "function": 7,
                     "min": 0,
-                    "max": 30
+                    "max": 30,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.HeizkreisArt",
@@ -246,6 +262,10 @@
                         "3": "aus",
                         "4": "Konstanttemperaturbetrieb",
                         "5": "Kühlen"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -288,6 +308,10 @@
                         "0": "nach Ladeprogramm",
                         "1": "dauernd ein",
                         "2": "dauernd aus"
+                    },
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -481,6 +505,10 @@
                         "3": "aus",
                         "4": "Konstanttemperaturbetrieb",
                         "5": "Kühlen"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -500,6 +528,10 @@
                         "3": "aus",
                         "4": "Konstanttemperaturbetrieb",
                         "5": "Kühlen"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -665,7 +697,11 @@
                     "writable": true,
                     "function": 86,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.Konstanttemperatur",
@@ -676,7 +712,11 @@
                     "writable": true,
                     "function": 87,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.Maximaltemperatur",
@@ -687,7 +727,11 @@
                     "writable": true,
                     "function": 88,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.Maximaltemperatur",
@@ -698,7 +742,11 @@
                     "writable": true,
                     "function": 89,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.Minimaltemperatur",
@@ -709,7 +757,11 @@
                     "writable": true,
                     "function": 90,
                     "min": 5,
-                    "max": 50
+                    "max": 50,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.Minimaltemperatur",
@@ -720,7 +772,11 @@
                     "writable": true,
                     "function": 91,
                     "min": 5,
-                    "max": 50
+                    "max": 50,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.Spartemperatur",
@@ -731,7 +787,11 @@
                     "writable": true,
                     "function": 92,
                     "min": 0,
-                    "max": 30
+                    "max": 30,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.Spartemperatur",
@@ -742,7 +802,11 @@
                     "writable": true,
                     "function": 93,
                     "min": 0,
-                    "max": 30
+                    "max": 30,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.AnteilRaumeinfluss",
@@ -753,7 +817,11 @@
                     "writable": true,
                     "function": 94,
                     "min": 10,
-                    "max": 150
+                    "max": 150,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.AnteilRaumeinfluss",
@@ -764,7 +832,11 @@
                     "writable": true,
                     "function": 95,
                     "min": 10,
-                    "max": 150
+                    "max": 150,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-C.RaumeinflussVon",
@@ -780,6 +852,10 @@
                         "0": "vom Bediengeraet",
                         "1": "vom Raumgeraet",
                         "2": "kein Raumfuehler"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -796,6 +872,10 @@
                         "0": "vom Bediengeraet",
                         "1": "vom Raumgeraet",
                         "2": "kein Raumfuehler"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -825,7 +905,11 @@
                     "writable": true,
                     "function": 100,
                     "min": 5,
-                    "max": 35
+                    "max": 35,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-D.Nenntemperatur",
@@ -836,7 +920,11 @@
                     "writable": true,
                     "function": 101,
                     "min": 5,
-                    "max": 35
+                    "max": 35,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 }
             ],
             "wireLength": 87
@@ -884,7 +972,11 @@
                     "writable": true,
                     "function": 15,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Kennlinie",
@@ -904,7 +996,11 @@
                     "writable": true,
                     "function": 17,
                     "min": 5,
-                    "max": 35
+                    "max": 35,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Spartemperatur",
@@ -915,7 +1011,11 @@
                     "writable": true,
                     "function": 18,
                     "min": 0,
-                    "max": 30
+                    "max": 30,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Betriebsart",
@@ -934,6 +1034,10 @@
                         "3": "aus",
                         "4": "Konstanttemperaturbetrieb",
                         "5": "Kühlen"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -960,7 +1064,11 @@
                     "writable": true,
                     "function": 27,
                     "min": 5,
-                    "max": 50
+                    "max": 50,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.AnteilRaumeinfluss",
@@ -971,7 +1079,11 @@
                     "writable": true,
                     "function": 30,
                     "min": 10,
-                    "max": 150
+                    "max": 150,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.RaumeinflussVon",
@@ -987,6 +1099,10 @@
                         "0": "vom Bediengeraet",
                         "1": "vom Raumgeraet",
                         "2": "kein Raumfuehler"
+                    },
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
                     }
                 },
                 {
@@ -1029,7 +1145,11 @@
                     "writable": true,
                     "function": 59,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Schnellabsenkung",
@@ -1206,7 +1326,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 116
+                    "function": 116,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Status.Relais02-WP-Stufe-1",
@@ -1215,7 +1339,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 117
+                    "function": 117,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Status.Relais03-MischerA-Auf",
@@ -1341,7 +1469,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 131
+                    "function": 131,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Status.Uebertemperatur",
@@ -1725,7 +1857,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 207
+                    "function": 207,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Warmwasser.Zapftemperatur",
@@ -1743,7 +1879,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 209
+                    "function": 209,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.SollVorlauftemperatur",
@@ -1752,7 +1892,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 211
+                    "function": 211,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.SollVorlauftemperatur",
@@ -1770,7 +1914,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 213
+                    "function": 213,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Waermepumpe.Ruecklauftemperatur",
@@ -1779,7 +1927,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 214
+                    "function": 214,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-A.Raumtemperatur",
@@ -1788,7 +1940,11 @@
                     "length": 2,
                     "factor": 0.1,
                     "writable": false,
-                    "function": 233
+                    "function": 233,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Raumtemperatur",
@@ -1806,7 +1962,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 249
+                    "function": 249,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizkreis-B.Vorlauftemperatur",
@@ -1815,7 +1975,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 250
+                    "function": 250,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Waermepumpe.Temperatur2",
@@ -1875,7 +2039,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 215
+                    "function": 215,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Stoerungen.Hochdruckwarnung",
@@ -1884,7 +2052,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 237
+                    "function": 237,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Stoerungen.Niederdruckwarnung",
@@ -1893,7 +2065,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 238
+                    "function": 238,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Stoerungen.Thermorelais",
@@ -1902,7 +2078,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 239
+                    "function": 239,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Stoerungen.SoleZuKalt",
@@ -1920,7 +2100,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 241
+                    "function": 241,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Stoerungen.SpreizungZuHoch",
@@ -1929,7 +2113,11 @@
                     "length": 1,
                     "factor": 1,
                     "writable": false,
-                    "function": 242
+                    "function": 242,
+                    "confirmed": {
+                        "status": "reviewed",
+                        "at": "2026-12-13T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "Heizung.Sperrzeit",
