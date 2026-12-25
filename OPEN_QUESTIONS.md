@@ -33,14 +33,33 @@ idm701100-inherited `Ueberhoehung`/`VorverlegeZeit` labels, a write probe lookin
 "Stromsperrung" compensation value would naturally never find a match, because the real field
 is a read-only accumulator/measurement instead.
 
+Second new lead (2026-12-25, from checking whether function id correlates with a field's
+position within its block): across the "clean" firmwares (`idm711100`/`idm712100`/`idm750100`),
+function id rises monotonically with byte offset in every single block, no exceptions - strong
+evidence the ids were originally assigned as a single running register list, walked through in
+order to build the blocks. `idm701100`/`S_H726100` mostly follow that too, *except* in block `06`,
+where exactly three fields - `Waermepumpe.FreigabeKunde` (36), and our two suspects `Ueberhoehung`
+(41)/`VorverlegeZeit` (54) - are moved as a group to the END of the block, after function id 60,
+instead of sitting in their expected mid-block position (where idm711100/idm712100 have them,
+between ids 40 and 44, and between 44 and 60). This isn't the same kind of exception as the
+`S_H726100`/`EVR752101` sensor blocks (0C/0D), where NEW high-numbered (200+) fields simply got
+inserted in front of the old low-numbered ones as the firmware grew - 36/41/54 are old, low
+numbers, deliberately relocated within the same block on idm701100/S_H726100 specifically. That
+these are exactly the same three fields (and nothing else in that block) adds a second,
+independent reason to suspect they were handled specially - consistent with their meaning on
+idm701100 genuinely differing from the rest of that generation's register list.
+
 **Not proven** - different firmware generations can legitimately repurpose the same function id
-for something else, so this is a lead, not a conclusion. Two ways to make progress:
+for something else, so this is still a lead, not a conclusion. Three ways to make progress:
 1. Klaus tries the current `writable: true` probe at the panel - does anything happen at all?
 2. Independent of (1), look for behaviour consistent with `MaximaleSpreizung`/
    `Betriebsstundenausgleich` instead - e.g. does the byte at that offset track/accumulate on its
    own (an hours-compensation counter) rather than only changing in response to a write?
+3. Check whether `Waermepumpe.FreigabeKunde` (36) - the third field moved alongside 41/54 - itself
+   behaves as expected on S_H726100; if it doesn't either, that would strengthen the idea that all
+   three got relocated/reassigned together for a reason, not by chance.
 
-Next step: waiting on Klaus for either of the above.
+Next step: waiting on Klaus for any of the above.
 
 ## Source documents
 
