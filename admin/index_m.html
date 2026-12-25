@@ -942,6 +942,266 @@
             var filename = 'idm-multitalent_002-block-scan-' + (version || 'unknown') + '-' + Date.now() + '.html';
             downloadTextFile(filename, html);
         }
+
+        // ---- "Byte finder" diagnostic tool - added 2026-12-25, Klaus: "ich hätte trotzdem gerne
+        // ein eigenes tab dafür, wo man in einer session gleich ein paar werte erledigen kann mit
+        // texteingabe und man mit einem download report button alles aus der session bekommt fürs
+        // daten definition anpassen". Grew out of a manual back-and-forth earlier the same day
+        // (SchichttrennplatteVorhanden reading 2817 where the panel said "mit", Ueberhoehung/
+        // VorverlegeZeit reading swapped) that got resolved by hand-diffing raw block-scan hex
+        // pasted into chat - Klaus wanted that same before/change/after(/revert) workflow built
+        // into the admin page instead, covering several fields in one sitting with one combined
+        // report at the end.
+        //
+        // Deliberately entirely client-side, reusing the exact same startBlockScan/
+        // getBlockScanProgress adapter commands "Data block scan" above already uses (each capture
+        // here is just that scan, narrowed to a single block) - nothing on the adapter/session side
+        // needed to change for this, and it stays exactly as safe (read-only, pauses/resumes normal
+        // polling around itself - see IdmSession#scanDataBlocks()'s own comment) as that tool
+        // already was. Also deliberately independent of any known field DEFINITION - this diffs raw
+        // bytes only, so it works just as well for pinning down a field that's currently
+        // misdeclared (the whole point) as for one nothing is known about yet; see lib/field-diff.js
+        // for the (different, definition-aware) per-field diffing write-learn mode and the
+        // tools/scan-tool.js "diff" command use instead.
+        //
+        // State lives only in this page's memory for the duration of the admin session (an item's
+        // whole point is to be worked on "in einer session" per Klaus' own words above) - nothing
+        // is persisted, so a page reload loses it; the one way anything survives is the "Download
+        // report" button, which is why that button covers every item at once rather than being
+        // per-item.
+        var byteFinderItems = [];
+        var byteFinderNextId = 1;
+        var byteFinderScanning = false;
+
+        function addByteFinderItem() {
+            var block = ($('#byteFinderNewBlock').val() || '').trim().toUpperCase();
+            if (!/^[0-9A-F]{2}$/.test(block)) {
+                $('#byteFinderNewStatus').text(_('invalid block range'));
+                return;
+            }
+            $('#byteFinderNewStatus').text('');
+            byteFinderItems.push({
+                id: byteFinderNextId++,
+                block: block,
+                note: $('#byteFinderNewNote').val() || '',
+                snapshots: []
+            });
+            $('#byteFinderNewBlock').val('');
+            $('#byteFinderNewNote').val('');
+            renderByteFinderItems();
+        }
+
+        function removeByteFinderItem(id) {
+            byteFinderItems = byteFinderItems.filter(function (item) { return item.id !== id; });
+            renderByteFinderItems();
+        }
+
+        // Runs exactly the same start/poll round-trip as startBlockScan() above, narrowed to one
+        // block - see that function's own comment for why this is two round-trips (start, then
+        // short polls) rather than one request covering the whole thing.
+        async function scanByteFinderItem(id) {
+            if (byteFinderScanning) return; // the adapter itself also refuses a second concurrent scan
+            var item = byteFinderItems.find(function (i) { return i.id === id; });
+            if (!item) return;
+            var label = $('#byteFinderLabel' + id).val() || '';
+            byteFinderScanning = true;
+            renderByteFinderItems();
+
+            var start = await sendToAdapterPromise('startBlockScan', { from: item.block, to: item.block });
+            if (!start || start.error) {
+                byteFinderScanning = false;
+                item.snapshots.push({ label: label, raw: '', outcome: 'error', time: new Date().toISOString() });
+                renderByteFinderItems();
+                return;
+            }
+
+            var progress;
+            for (; ;) {
+                await delay(1000);
+                progress = await sendToAdapterPromise('getBlockScanProgress', {});
+                if (!progress || progress.error || !progress.running) break;
+            }
+
+            byteFinderScanning = false;
+            var result = progress && progress.results && progress.results[0];
+            item.snapshots.push({
+                label: label,
+                raw: result ? result.raw : '',
+                outcome: result ? result.outcome : 'error',
+                time: new Date().toISOString()
+            });
+            renderByteFinderItems();
+        }
+
+        /** Byte-level diff across every 'ok' snapshot of one item - independent of any field
+         * definition, unlike lib/field-diff.js's diffFields() (which diffs field BY field, against
+         * whatever the current - possibly wrong - declared offsets happen to be; exactly what this
+         * tool exists to double-check in the first place). Only byte offsets that differ across at
+         * least two 'ok' snapshots are returned, in the same "only show what actually changed"
+         * spirit as diffFields(). `backToStart` is true when the LAST 'ok' snapshot's byte matches
+         * the FIRST 'ok' snapshot's byte again (Klaus' own round-trip criterion: "wenn sich dann
+         * immer nur genau eine position entsprechend ändert haben wir was gefunden").
+         * @returns {Array<{offset: number, values: Array<string|null>, backToStart: boolean}>}
+         */
+        function byteFinderDiff(snapshots) {
+            var ok = snapshots.filter(function (s) { return s.outcome === 'ok' && s.raw; });
+            if (ok.length < 2) return [];
+            var maxLen = ok.reduce(function (m, s) { return Math.max(m, s.raw.length); }, 0);
+            var rows = [];
+            for (var pos = 0; pos < maxLen; pos += 2) {
+                var values = ok.map(function (s) { return s.raw.length >= pos + 2 ? s.raw.slice(pos, pos + 2).toUpperCase() : null; });
+                var allSame = values.every(function (v) { return v === values[0]; });
+                if (allSame) continue;
+                rows.push({
+                    offset: pos / 2,
+                    values: values,
+                    backToStart: values[0] !== null && values[values.length - 1] === values[0]
+                });
+            }
+            return rows;
+        }
+
+        function byteFinderHexByteToDec(hex) {
+            return hex === null ? '-' : parseInt(hex, 16);
+        }
+
+        function renderByteFinderItems() {
+            var $container = $('#byteFinderItems');
+            $container.empty();
+            byteFinderItems.forEach(function (item) {
+                var $card = $('<div class="col s12 byteFinderCard"></div>');
+                var header = $('<h6></h6>').text('Block ' + item.block + (item.note ? ' \u2014 ' + item.note : ''));
+                var removeBtn = $('<button class="btn-small waves-effect waves-light red right" type="button"></button>')
+                    .text(_('Remove')).on('click', function () { removeByteFinderItem(item.id); });
+                header.append(removeBtn);
+                $card.append(header);
+
+                var $labelField = $('<div class="col s8 input-field"></div>');
+                var $labelInput = $('<input type="text" />').attr('id', 'byteFinderLabel' + item.id);
+                var $labelLabel = $('<label></label>').attr('for', 'byteFinderLabel' + item.id).text(_('Panel shows now (optional)'));
+                $labelField.append($labelInput).append($labelLabel);
+                var $scanBtn = $('<button class="btn waves-effect waves-light col s4" type="button"></button>')
+                    .text(_('Scan')).prop('disabled', byteFinderScanning)
+                    .on('click', function () { scanByteFinderItem(item.id); });
+                $card.append($('<div class="row"></div>').append($labelField).append($scanBtn));
+
+                if (byteFinderScanning) {
+                    $card.append($('<p></p>').text(_('Scanning... this can take a while and, for an actively polled firmware, pauses normal polling and writing until it finishes.')));
+                }
+
+                if (item.snapshots.length > 0) {
+                    var $snapTable = $('<table class="byteFinderSnapshotTable"></table>');
+                    var $snapHead = $('<thead><tr></tr></thead>');
+                    ['#', _('Panel shows now (optional)'), _('Time'), _('Outcome'), _('Raw (hex)')].forEach(function (h) {
+                        $snapHead.find('tr').append($('<th></th>').text(h));
+                    });
+                    $snapTable.append($snapHead);
+                    var $snapBody = $('<tbody></tbody>');
+                    item.snapshots.forEach(function (snap, idx) {
+                        var $row = $('<tr></tr>').addClass('outcome-' + snap.outcome);
+                        $row.append($('<td></td>').text(idx + 1));
+                        $row.append($('<td></td>').text(snap.label));
+                        $row.append($('<td></td>').text(new Date(snap.time).toLocaleTimeString()));
+                        $row.append($('<td></td>').text(snap.outcome));
+                        $row.append($('<td class="raw"></td>').text(snap.raw));
+                        $snapBody.append($row);
+                    });
+                    $snapTable.append($snapBody);
+                    $card.append($snapTable);
+                }
+
+                if (item.snapshots.length < 2) {
+                    $card.append($('<p></p>').text(_('Scan at least twice to see which byte offset(s) changed.')));
+                } else {
+                    var diff = byteFinderDiff(item.snapshots);
+                    var okLabels = item.snapshots.filter(function (s) { return s.outcome === 'ok' && s.raw; }).map(function (s) { return s.label || '#' + (item.snapshots.indexOf(s) + 1); });
+                    if (diff.length === 0) {
+                        $card.append($('<p></p>').text('0 ' + _('byte offset(s) differ')));
+                    } else {
+                        $card.append($('<p></p>').addClass(diff.length === 1 ? 'byteFinderDiffGood' : 'byteFinderDiffAmbiguous')
+                            .text(diff.length + ' ' + _('byte offset(s) differ')));
+                        var $diffTable = $('<table class="byteFinderDiffTable"></table>');
+                        var $diffHead = $('<thead><tr></tr></thead>');
+                        $diffHead.find('tr').append($('<th></th>').text(_('Offset')));
+                        okLabels.forEach(function (l) { $diffHead.find('tr').append($('<th></th>').text(l)); });
+                        $diffHead.find('tr').append($('<th></th>'));
+                        $diffTable.append($diffHead);
+                        var $diffBody = $('<tbody></tbody>');
+                        diff.forEach(function (row) {
+                            var $row = $('<tr></tr>');
+                            if (row.backToStart) $row.addClass('byteFinderBackToStart');
+                            $row.append($('<td></td>').text(row.offset));
+                            row.values.forEach(function (v) {
+                                $row.append($('<td></td>').text(v === null ? '-' : (v + ' (' + byteFinderHexByteToDec(v) + ')')));
+                            });
+                            $row.append($('<td></td>').text(row.backToStart ? _('back to start') : ''));
+                            $diffBody.append($row);
+                        });
+                        $diffTable.append($diffBody);
+                        $card.append($diffTable);
+                    }
+                }
+
+                $container.append($card);
+            });
+            if (M) M.updateTextFields();
+        }
+
+        function buildByteFinderReportHtml(items) {
+            var sections = items.map(function (item) {
+                var snapRows = item.snapshots.map(function (snap, idx) {
+                    return '<tr class="outcome-' + escapeHtml(snap.outcome) + '">' +
+                        '<td>' + (idx + 1) + '</td>' +
+                        '<td>' + escapeHtml(snap.label) + '</td>' +
+                        '<td>' + escapeHtml(snap.time) + '</td>' +
+                        '<td>' + escapeHtml(snap.outcome) + '</td>' +
+                        '<td class="raw">' + escapeHtml(snap.raw) + '</td>' +
+                        '</tr>';
+                }).join('\n');
+                var okSnapshots = item.snapshots.filter(function (s) { return s.outcome === 'ok' && s.raw; });
+                var okLabels = okSnapshots.map(function (s, i) { return s.label || ('#' + (i + 1)); });
+                var diff = byteFinderDiff(item.snapshots);
+                var diffHeader = '<th>offset</th>' + okLabels.map(function (l) { return '<th>' + escapeHtml(l) + '</th>'; }).join('') + '<th></th>';
+                var diffRows = diff.map(function (row) {
+                    return '<tr' + (row.backToStart ? ' class="back-to-start"' : '') + '>' +
+                        '<td>' + row.offset + '</td>' +
+                        row.values.map(function (v) { return '<td>' + (v === null ? '-' : (v + ' (' + byteFinderHexByteToDec(v) + ')')) + '</td>'; }).join('') +
+                        '<td>' + (row.backToStart ? 'back to start' : '') + '</td>' +
+                        '</tr>';
+                }).join('\n');
+                return '<h2>Block ' + escapeHtml(item.block) + (item.note ? ' &mdash; ' + escapeHtml(item.note) : '') + '</h2>\n' +
+                    '<table>\n<thead><tr><th>#</th><th>label</th><th>time</th><th>outcome</th><th>raw (hex)</th></tr></thead>\n<tbody>\n' +
+                    snapRows + '\n</tbody>\n</table>\n' +
+                    (diff.length === 0
+                        ? '<p>No byte offset differed across the ' + okSnapshots.length + ' successful scan(s) of this block.</p>\n'
+                        : '<p>' + diff.length + ' byte offset(s) differed' + (diff.length === 1 ? ' - likely found it' : ' - more than one changed, check carefully which one is the right field') + ':</p>\n' +
+                        '<table>\n<thead><tr>' + diffHeader + '</tr></thead>\n<tbody>\n' + diffRows + '\n</tbody>\n</table>\n');
+            }).join('\n');
+            return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+                '<title>idm-multitalent_002 byte finder</title>\n' +
+                '<style>\n' +
+                'body { font-family: sans-serif; margin: 2em; }\n' +
+                'table { border-collapse: collapse; width: 100%; margin-bottom: 1em; }\n' +
+                'th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: monospace; vertical-align: top; }\n' +
+                'th { background: #eee; font-family: sans-serif; }\n' +
+                'td.raw { word-break: break-all; }\n' +
+                'tr.outcome-ok { background: #eaffea; }\n' +
+                'tr.outcome-rejected { background: #f5f5f5; color: #888; }\n' +
+                'tr.outcome-timeout, tr.outcome-error { background: #ffecec; }\n' +
+                'tr.back-to-start { background: #c8f7c8; font-weight: bold; }\n' +
+                '</style>\n</head>\n<body>\n' +
+                '<h1>idm-multitalent_002 byte finder</h1>\n' +
+                '<p>Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
+                (sections || '<p>No items captured in this session.</p>') + '\n' +
+                '<p>A row marked "back to start" changed together with the panel and then returned to its original value once reverted - exactly the sign of a field\'s real byte position, independent of whatever lib/datablocks/*.json currently declares for it. Use these byte offsets (and the "raw (hex)" columns above, if more context is needed) to correct that field\'s block/offset/length there.</p>\n' +
+                '</body>\n</html>\n';
+        }
+
+        function downloadByteFinderReport() {
+            var html = buildByteFinderReportHtml(byteFinderItems);
+            var filename = 'idm-multitalent_002-byte-finder-' + Date.now() + '.html';
+            downloadTextFile(filename, html);
+        }
     </script>
 
 </head>
@@ -956,22 +1216,31 @@
             </div>
         </div>
 
-        <!-- Four tabs rather than one long scrolling page: "Settings" for the ordinary connection
+        <!-- Five tabs rather than one long scrolling page: "Settings" for the ordinary connection
         config (rarely touched once set up), "Data block scan (new firmware)" for investigating an
-        unsupported/incompletely-supported firmware, "Read-check (confirm values)" for read-verify
-        mode - confirming a field's definition by comparing it against a value Klaus set or read
-        himself at the physical panel, and "EXPERT MODE: write test" for write-learn mode - split
-        into its own tab since it actually writes real test values to the connected heat pump,
-        unlike the other three, which are purely read-only. Ordered by increasing risk/invasiveness:
-        view settings, read-only scan, read-only manual verification, then the one tool that writes
-        anything. Each of these can grow a sizeable results table that wants the full page height to
-        itself rather than competing with the settings fields above it for room. M.Tabs.init() (see
-        load() below) wires the <ul class="tabs"> to these four panels by their id. -->
+        unsupported/incompletely-supported firmware, "Byte finder" for pinning down one field's real
+        byte offset across a whole series of before/after/revert scans in one sitting (added
+        2026-12-25 - Klaus: "ich hätte trotzdem gerne ein eigenes tab dafür, wo man in einer session
+        gleich ein paar werte erledigen kann mit texteingabe und man mit einem download report
+        button alles aus der session bekommt fürs daten definition anpassen" - this reuses the exact
+        same startBlockScan/getBlockScanProgress commands as "Data block scan" above, just scoped to
+        one block per item and kept around across several scans so they can be diffed against each
+        other, so nothing on the adapter side had to change for it), "Read-check (confirm values)"
+        for read-verify mode - confirming a field's definition by comparing it against a value Klaus
+        set or read himself at the physical panel, and "EXPERT MODE: write test" for write-learn
+        mode - split into its own tab since it actually writes real test values to the connected
+        heat pump, unlike the other four, which are purely read-only. Ordered by increasing
+        risk/invasiveness: view settings, read-only scan, read-only byte-offset finder, read-only
+        manual verification, then the one tool that writes anything. Each of these can grow a
+        sizeable results table that wants the full page height to itself rather than competing with
+        the settings fields above it for room. M.Tabs.init() (see load() below) wires the
+        <ul class="tabs"> to these five panels by their id. -->
         <div class="row">
             <div class="col s12">
                 <ul class="tabs">
                     <li class="tab col s3"><a class="active translate" href="#tabSettings">Settings</a></li>
                     <li class="tab col s3"><a class="translate" href="#tabDatablockScan">Data block scan (new firmware)</a></li>
+                    <li class="tab col s3"><a class="translate" href="#tabByteFinder">Byte finder (find a field)</a></li>
                     <li class="tab col s3"><a class="translate" href="#tabReadVerify">Read-check (confirm values)</a></li>
                     <li class="tab col s3"><a class="translate" href="#tabWriteLearn">EXPERT MODE: write test</a></li>
                 </ul>
@@ -1032,6 +1301,35 @@
                 <div class="col s12">
                     <span id="scanStatus"></span>
                 </div>
+            </div>
+
+        </div>
+
+        <div id="tabByteFinder" class="col s12">
+
+            <div class="row">
+                <div class="col s12">
+                    <h6 class="translate">Byte finder: pin down a field's real byte position</h6>
+                    <p class="translate">For investigating a field whose byte position in its data block is wrong, unknown, or just being double-checked: add the block below, capture a scan, change that setting at the physical panel, capture another scan - and, ideally, change it back and scan once more. Any byte offset that changes together with the panel and lands back on its original value once you revert is almost certainly that field's real position, independent of whatever the current data block definition happens to declare. Work through as many fields as you like in one sitting, then download one report covering everything, to use when correcting lib/datablocks/*.json.</p>
+                </div>
+                <div class="col s3 input-field">
+                    <input type="text" id="byteFinderNewBlock" maxlength="2" placeholder="06" />
+                    <label for="byteFinderNewBlock" class="translate">Block</label>
+                </div>
+                <div class="col s6 input-field">
+                    <input type="text" id="byteFinderNewNote" />
+                    <label for="byteFinderNewNote" class="translate">Note (what are you testing?)</label>
+                </div>
+                <div class="col s3">
+                    <button id="byteFinderAddButton" class="btn waves-effect waves-light translate" type="button" onclick="addByteFinderItem()">Add item</button>
+                </div>
+                <div class="col s12">
+                    <span id="byteFinderNewStatus"></span>
+                </div>
+                <div class="col s12">
+                    <button id="byteFinderDownloadButton" class="btn-small waves-effect waves-light translate" type="button" onclick="downloadByteFinderReport()">Download report</button>
+                </div>
+                <div class="col s12" id="byteFinderItems"></div>
             </div>
 
         </div>

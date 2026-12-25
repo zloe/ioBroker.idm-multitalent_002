@@ -1254,5 +1254,163 @@ systemDictionary = {
         'es': 'Capturando línea base...',
         'pl': 'Przechwytywanie wartości bazowej...',
         'zh-cn': '正在采集基线...'
+    },
+
+    // ---- "Byte finder" tab (added 2026-12-25) ----
+    'Byte finder (find a field)': {
+        'en': 'Byte finder (find a field)',
+        'de': 'Byte-Finder (Feld finden)',
+        'ru': 'Поиск байтов (найти поле)',
+        'pt': 'Localizador de bytes (encontrar um campo)',
+        'nl': 'Byte-zoeker (veld vinden)',
+        'fr': "Recherche d'octet (trouver un champ)",
+        'it': 'Ricerca byte (trova un campo)',
+        'es': 'Buscador de bytes (encontrar un campo)',
+        'pl': 'Wyszukiwanie bajtów (znajdź pole)',
+        'zh-cn': '字节查找器(查找字段)'
+    },
+    "Byte finder: pin down a field's real byte position": {
+        'en': "Byte finder: pin down a field's real byte position",
+        'de': 'Byte-Finder: die echte Byte-Position eines Feldes finden',
+        'ru': 'Поиск байтов: определить настоящую позицию байта для поля',
+        'pt': 'Localizador de bytes: determinar a posição real de um campo',
+        'nl': 'Byte-zoeker: de echte byte-positie van een veld bepalen',
+        'fr': "Recherche d'octet : déterminer la position d'octet réelle d'un champ",
+        'it': 'Ricerca byte: individuare la posizione byte reale di un campo',
+        'es': 'Buscador de bytes: localizar la posición de byte real de un campo',
+        'pl': 'Wyszukiwanie bajtów: ustalenie rzeczywistej pozycji bajtu pola',
+        'zh-cn': '字节查找器:确定字段的真实字节位置'
+    },
+    "For investigating a field whose byte position in its data block is wrong, unknown, or just being double-checked: add the block below, capture a scan, change that setting at the physical panel, capture another scan - and, ideally, change it back and scan once more. Any byte offset that changes together with the panel and lands back on its original value once you revert is almost certainly that field's real position, independent of whatever the current data block definition happens to declare. Work through as many fields as you like in one sitting, then download one report covering everything, to use when correcting lib/datablocks/*.json.": {
+        'en': "For investigating a field whose byte position in its data block is wrong, unknown, or just being double-checked: add the block below, capture a scan, change that setting at the physical panel, capture another scan - and, ideally, change it back and scan once more. Any byte offset that changes together with the panel and lands back on its original value once you revert is almost certainly that field's real position, independent of whatever the current data block definition happens to declare. Work through as many fields as you like in one sitting, then download one report covering everything, to use when correcting lib/datablocks/*.json.",
+        'de': 'Zum Untersuchen eines Feldes, dessen Byte-Position im Datenblock falsch oder unbekannt ist oder einfach nochmal gegengeprüft werden soll: unten den Block hinzufügen, einen Scan machen, die Einstellung am physischen Bediengerät ändern, nochmal scannen - und idealerweise wieder zurückstellen und ein drittes Mal scannen. Jedes Byte, das sich zusammen mit der Panel-Änderung ändert und beim Zurückstellen wieder auf seinen ursprünglichen Wert springt, ist mit sehr hoher Wahrscheinlichkeit die echte Position dieses Feldes - unabhängig davon, was die aktuelle Datenblock-Definition gerade behauptet. In einer Sitzung beliebig viele Felder durchgehen, dann einen einzigen Report für alles herunterladen, um damit lib/datablocks/*.json zu korrigieren.',
+        'ru': 'Для исследования поля, чья позиция байта в блоке данных неверна, неизвестна или просто требует повторной проверки: добавьте блок ниже, сделайте скан, измените эту настройку на физической панели, сделайте ещё один скан - и, в идеале, верните значение обратно и сканируйте ещё раз. Любой байт, который меняется вместе с панелью и возвращается к исходному значению при откате, почти наверняка является настоящей позицией этого поля - независимо от того, что сейчас утверждает текущее определение блока данных. Проработайте за один раз сколько угодно полей, затем скачайте один отчёт, охватывающий всё, чтобы использовать его при исправлении lib/datablocks/*.json.',
+        'pt': 'Para investigar um campo cuja posição de byte no seu bloco de dados está errada, é desconhecida, ou só precisa de ser conferida: adicione o bloco abaixo, capture uma leitura, altere essa definição no painel físico, capture outra leitura - e, idealmente, reverta a alteração e leia mais uma vez. Qualquer byte que mude junto com o painel e volte ao valor original ao reverter é quase certamente a posição real desse campo - independentemente do que a definição de bloco de dados atual declare. Percorra quantos campos quiser numa só sessão e depois descarregue um único relatório com tudo, para usar ao corrigir o lib/datablocks/*.json.',
+        'nl': 'Om een veld te onderzoeken waarvan de byte-positie in zijn datablok fout, onbekend is, of gewoon nog eens gecontroleerd moet worden: voeg hieronder het blok toe, maak een scan, wijzig die instelling op het fysieke bedieningspaneel, maak nog een scan - en zet idealiter de instelling terug en scan nog een keer. Elke byte-positie die samen met het paneel verandert en bij het terugzetten weer op de oorspronkelijke waarde uitkomt, is vrijwel zeker de echte positie van dat veld - ongeacht wat de huidige datablok-definitie beweert. Doorloop in één sessie zoveel velden als je wilt en download dan één rapport met alles erin, om te gebruiken bij het corrigeren van lib/datablocks/*.json.',
+        'fr': "Pour examiner un champ dont la position d'octet dans son bloc de données est erronée, inconnue, ou simplement à revérifier : ajoutez le bloc ci-dessous, effectuez un scan, modifiez ce réglage sur le panneau physique, effectuez un autre scan - et, idéalement, remettez-le comme avant et scannez une fois de plus. Tout octet qui change en même temps que le panneau et revient à sa valeur d'origine lors du retour en arrière est presque certainement la vraie position de ce champ - indépendamment de ce que déclare actuellement la définition du bloc de données. Parcourez autant de champs que vous voulez en une seule session, puis téléchargez un seul rapport couvrant le tout, à utiliser pour corriger lib/datablocks/*.json.",
+        'it': "Per indagare un campo la cui posizione del byte nel proprio blocco dati è sbagliata, sconosciuta, o va semplicemente ricontrollata: aggiungi il blocco qui sotto, esegui una scansione, modifica quell'impostazione sul pannello fisico, esegui un'altra scansione - e, idealmente, riportala indietro ed esegui un'ulteriore scansione. Qualsiasi byte che cambia insieme al pannello e torna al suo valore originale una volta ripristinato è quasi certamente la vera posizione di quel campo - indipendentemente da ciò che dichiara l'attuale definizione del blocco dati. Esamina quanti campi vuoi in un'unica sessione, poi scarica un unico report che copre tutto, da usare per correggere lib/datablocks/*.json.",
+        'es': 'Para investigar un campo cuya posición de byte en su bloque de datos es incorrecta, desconocida, o simplemente se quiere volver a comprobar: añade el bloque abajo, captura un escaneo, cambia ese ajuste en el panel físico, captura otro escaneo - e, idealmente, vuelve a dejarlo como estaba y escanea una vez más. Cualquier byte que cambie junto con el panel y vuelva a su valor original al revertir es casi con toda seguridad la posición real de ese campo - independientemente de lo que declare la definición de bloque de datos actual. Repasa tantos campos como quieras en una sola sesión y luego descarga un único informe con todo, para usarlo al corregir lib/datablocks/*.json.',
+        'pl': 'Aby zbadać pole, którego pozycja bajtu w bloku danych jest błędna, nieznana lub po prostu wymaga ponownego sprawdzenia: dodaj poniżej blok, wykonaj skan, zmień to ustawienie na fizycznym panelu, wykonaj kolejny skan - a najlepiej przywróć je z powrotem i zeskanuj jeszcze raz. Każdy bajt, który zmienia się razem z panelem i po cofnięciu wraca do pierwotnej wartości, niemal na pewno jest rzeczywistą pozycją tego pola - niezależnie od tego, co deklaruje obecna definicja bloku danych. Przejdź przez dowolną liczbę pól w jednej sesji, a następnie pobierz jeden raport obejmujący wszystko, aby wykorzystać go przy poprawianiu lib/datablocks/*.json.',
+        'zh-cn': '用于排查某个字段在其数据块中的字节位置错误、未知或只是需要再次核实的情况:在下面添加该区块,先做一次扫描,然后在实体面板上更改该设置,再做一次扫描——最好再改回原值并再扫描一次。任何一个随面板变化而变化、且在改回后又回到原始值的字节位置,几乎可以肯定就是该字段的真实位置——无论当前的数据块定义怎么写。可以在一次会话中依次处理任意多个字段,最后下载一份包含全部内容的报告,用于修正 lib/datablocks/*.json。'
+    },
+    'Note (what are you testing?)': {
+        'en': 'Note (what are you testing?)',
+        'de': 'Notiz (was wird getestet?)',
+        'ru': 'Заметка (что проверяется?)',
+        'pt': 'Nota (o que está a ser testado?)',
+        'nl': 'Notitie (wat wordt er getest?)',
+        'fr': 'Note (que testez-vous ?)',
+        'it': 'Nota (cosa stai testando?)',
+        'es': 'Nota (¿qué se está probando?)',
+        'pl': 'Notatka (co jest testowane?)',
+        'zh-cn': '备注(正在测试什么?)'
+    },
+    'Add item': {
+        'en': 'Add item',
+        'de': 'Eintrag hinzufügen',
+        'ru': 'Добавить запись',
+        'pt': 'Adicionar item',
+        'nl': 'Item toevoegen',
+        'fr': 'Ajouter un élément',
+        'it': 'Aggiungi voce',
+        'es': 'Añadir elemento',
+        'pl': 'Dodaj pozycję',
+        'zh-cn': '添加项目'
+    },
+    'Scan': {
+        'en': 'Scan',
+        'de': 'Scannen',
+        'ru': 'Сканировать',
+        'pt': 'Analisar',
+        'nl': 'Scannen',
+        'fr': 'Scanner',
+        'it': 'Scansiona',
+        'es': 'Escanear',
+        'pl': 'Skanuj',
+        'zh-cn': '扫描'
+    },
+    'Remove': {
+        'en': 'Remove',
+        'de': 'Entfernen',
+        'ru': 'Удалить',
+        'pt': 'Remover',
+        'nl': 'Verwijderen',
+        'fr': 'Supprimer',
+        'it': 'Rimuovi',
+        'es': 'Eliminar',
+        'pl': 'Usuń',
+        'zh-cn': '移除'
+    },
+    'Time': {
+        'en': 'Time',
+        'de': 'Zeit',
+        'ru': 'Время',
+        'pt': 'Hora',
+        'nl': 'Tijd',
+        'fr': 'Heure',
+        'it': 'Ora',
+        'es': 'Hora',
+        'pl': 'Czas',
+        'zh-cn': '时间'
+    },
+    'Raw (hex)': {
+        'en': 'Raw (hex)',
+        'de': 'Roh (hex)',
+        'ru': 'Сырые данные (hex)',
+        'pt': 'Bruto (hex)',
+        'nl': 'Ruw (hex)',
+        'fr': 'Brut (hex)',
+        'it': 'Grezzo (hex)',
+        'es': 'Bruto (hex)',
+        'pl': 'Surowe (hex)',
+        'zh-cn': '原始数据(十六进制)'
+    },
+    'Offset': {
+        'en': 'Offset',
+        'de': 'Offset',
+        'ru': 'Смещение',
+        'pt': 'Offset',
+        'nl': 'Offset',
+        'fr': 'Décalage',
+        'it': 'Offset',
+        'es': 'Desplazamiento',
+        'pl': 'Przesunięcie',
+        'zh-cn': '偏移量'
+    },
+    'Scan at least twice to see which byte offset(s) changed.': {
+        'en': 'Scan at least twice to see which byte offset(s) changed.',
+        'de': 'Mindestens zweimal scannen, um zu sehen, welche Byte-Position(en) sich geändert haben.',
+        'ru': 'Сделайте скан минимум дважды, чтобы увидеть, какие позиции байт изменились.',
+        'pt': 'Analise pelo menos duas vezes para ver quais posições de byte mudaram.',
+        'nl': 'Scan minstens twee keer om te zien welke byte-posities zijn veranderd.',
+        'fr': "Scannez au moins deux fois pour voir quelles positions d'octet ont changé.",
+        'it': 'Esegui la scansione almeno due volte per vedere quali posizioni di byte sono cambiate.',
+        'es': 'Escanea al menos dos veces para ver qué posiciones de byte han cambiado.',
+        'pl': 'Zeskanuj co najmniej dwa razy, aby zobaczyć, które pozycje bajtów się zmieniły.',
+        'zh-cn': '至少扫描两次,才能看到哪些字节位置发生了变化。'
+    },
+    'byte offset(s) differ': {
+        'en': 'byte offset(s) differ',
+        'de': 'Byte-Position(en) unterschiedlich',
+        'ru': 'позиций байт отличается',
+        'pt': 'posições de byte diferentes',
+        'nl': 'byte-posities verschillend',
+        'fr': "position(s) d'octet différente(s)",
+        'it': 'posizioni di byte diverse',
+        'es': 'posiciones de byte distintas',
+        'pl': 'różniących się pozycji bajtów',
+        'zh-cn': '个字节位置不同'
+    },
+    'back to start': {
+        'en': 'back to start',
+        'de': 'zurück auf Ausgangswert',
+        'ru': 'вернулось к исходному',
+        'pt': 'voltou ao valor inicial',
+        'nl': 'terug naar beginwaarde',
+        'fr': "retour à la valeur initiale",
+        'it': 'tornato al valore iniziale',
+        'es': 'vuelto al valor inicial',
+        'pl': 'powrót do wartości początkowej',
+        'zh-cn': '恢复到初始值'
     }
 };
