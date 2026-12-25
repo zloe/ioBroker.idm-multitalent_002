@@ -124,17 +124,20 @@ Write-Step "Fetching $BundlePath"
 Invoke-Git fetch $BundlePath 'main:main-import'
 
 Write-Step 'Fast-forward merging main-import into main'
-$beforeMergeHead = (git rev-parse HEAD).Trim()
 Invoke-Git merge --ff-only main-import
 
-# Belt-and-braces check, independent of whether "--ff-only" actually reached git: a real
-# fast-forward (or a no-op "already up to date") never produces a merge commit. If one shows up
-# anyway, something let a non-fast-forward merge through, and that's exactly the failure mode this
-# script exists to prevent - so stop immediately rather than pushing it.
-$mergeCommits = git rev-list --merges "$beforeMergeHead..HEAD"
-if ($mergeCommits) {
-    throw "A merge commit was created ($mergeCommits) instead of a fast-forward. This should be impossible - do NOT push. Please check 'git log --graph' manually before doing anything else."
-}
+# No belt-and-braces check after this on purpose (there used to be one here, removed 2026-12-25):
+# it scanned "git rev-list --merges beforeHead..HEAD" for any merge commit in the newly-landed
+# range and aborted if it found one. "--ff-only" already guarantees everything that check was
+# trying to re-confirm - git refuses to even perform the merge (Invoke-Git then throws on the
+# non-zero exit code, before this point is ever reached) unless it is a true fast-forward, which by
+# definition never creates a new commit of any kind. The check wasn't catching a bad merge *this
+# script* performed - it can't perform one - it was matching a real, pre-existing merge commit that
+# simply happened to sit inside the range being fast-forwarded through (e.g. a Dependabot PR Klaus
+# had already merged via GitHub's own "Merge pull request" button, which creates a merge commit on
+# origin/main the normal way). Confirmed on the 2.4.24 run: "Merge pull request #389 ... axios"
+# landed between v2.4.23 and 2.4.24, the check fired on that pre-existing commit, and the script
+# aborted after a perfectly good fast-forward with no actual problem to report.
 
 Write-Step 'Cleaning up the temporary import branch'
 Invoke-Git branch -d main-import
