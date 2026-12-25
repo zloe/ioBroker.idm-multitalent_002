@@ -250,6 +250,19 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.37 (2026-12-25)
+* (zloe) Backfilled the 47 datapoints already tracked in
+  `lib/datablocks/confirmed/S_H726100.json` (24 confirmed via Klaus' own production
+  ioBroker scripts, 23 via the 13 Dec 2026 write-learn test run) onto the new in-schema
+  "confirmed"/"reviewed" marker, using each entry's original confirmation date. Klaus:
+  "die 47 oben übernehmen wir mal, die sind in ordnung." These now show up as already
+  done in the read-verify admin UI from the start. Also cross-checked Klaus' full archive
+  of historical scan/write-learn reports (2026-12-07 through 2026-12-13): nothing further
+  to add beyond these 47 - one additional write-learn confirmation (Heizkreis-B.Betriebsart)
+  was already covered via the production-script evidence, and 5 fields that came back
+  "no-effect" in that same run (Heizkreis-B/C/D.Raumeinfluss, Kuehlung-B.Minimaltemperatur,
+  Kuehlung-B.Schaltdifferenz) are not positive evidence either way, so were left unmarked.
+
 ### 2.4.36 (2026-12-25)
 * (zloe) Fixed the 4 moderate GitHub Dependabot advisories (glob/minimatch, pulled in
   transitively via mocha/@iobroker/testing and via eslint's config-array) by pinning both
