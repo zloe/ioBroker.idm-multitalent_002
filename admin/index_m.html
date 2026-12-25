@@ -1020,12 +1020,29 @@
             if (byteFinderScanning) return; // the adapter itself also refuses a second concurrent scan
             var item = byteFinderItems.find(function (i) { return i.id === id; });
             if (!item) return;
+
+            // Read the range from THIS item's own From/To inputs, not item.fromBlock/toBlock -
+            // added 2026-12-25 after Klaus: "ich kann nach dem 1. scan die blöcke nicht mehr
+            // ändern, das wäre sinnvoll um den scan einzuschränken wenn man dann schon eine starke
+            // vermutung hat". Only committed back to the item (so later renders/scans default to
+            // it) once validated, exactly like addByteFinderItem() validates the "new item" inputs.
+            var fromBlock = ($('#byteFinderFrom' + id).val() || '').trim().toUpperCase();
+            var toBlock = ($('#byteFinderTo' + id).val() || '').trim().toUpperCase();
+            var fromNum = parseInt(fromBlock, 16);
+            var toNum = parseInt(toBlock, 16);
+            if (!/^[0-9A-F]{2}$/.test(fromBlock) || !/^[0-9A-F]{2}$/.test(toBlock) || fromNum > toNum) {
+                $('#byteFinderItemStatus' + id).text(_('invalid block range'));
+                return;
+            }
+            item.fromBlock = fromBlock;
+            item.toBlock = toBlock;
+            $('#byteFinderItemStatus' + id).text('');
+
             var label = $('#byteFinderLabel' + id).val() || '';
             var $status = $('#byteFinderScanStatus');
             byteFinderScanning = true;
             renderByteFinderItems();
 
-            var fromNum = parseInt(item.fromBlock, 16);
             var start = await sendToAdapterPromise('startBlockScan', { from: item.fromBlock, to: item.toBlock });
             if (!start || start.error) {
                 byteFinderScanning = false;
@@ -1122,20 +1139,57 @@
             $container.empty();
             byteFinderItems.forEach(function (item) {
                 var $card = $('<div class="col s12 byteFinderCard"></div>');
-                var header = $('<h6></h6>').text('Block ' + item.fromBlock + '\u2013' + item.toBlock + (item.note ? ' \u2014 ' + item.note : ''));
+                var header = $('<h6></h6>').text(item.note || ('Item #' + item.id));
                 var removeBtn = $('<button class="btn-small waves-effect waves-light red right" type="button"></button>')
                     .text(_('Remove')).on('click', function () { removeByteFinderItem(item.id); });
                 header.append(removeBtn);
                 $card.append(header);
 
-                var $labelField = $('<div class="col s8 input-field"></div>');
+                // From/To are editable here too (not just once, in the "new item" row above) - added
+                // 2026-12-25, Klaus: "ich kann nach dem 1. scan die blöcke nicht mehr ändern, das
+                // wäre sinnvoll um den scan einzuschränken wenn man dann schon eine starke
+                // vermutung hat" - scanByteFinderItem() reads these two fields fresh on every click,
+                // so narrowing the range (once a handful of candidate blocks/offsets are visible in
+                // the diff table below) just means editing them before the next scan, no need to
+                // start a whole new item over.
+                var $fromField = $('<div class="col s2 input-field"></div>');
+                var $fromInput = $('<input type="text" maxlength="2" />').attr('id', 'byteFinderFrom' + item.id).val(item.fromBlock);
+                var $fromLabel = $('<label></label>').attr('for', 'byteFinderFrom' + item.id).text(_('From block (hex)'));
+                $fromField.append($fromInput).append($fromLabel);
+                var $toField = $('<div class="col s2 input-field"></div>');
+                var $toInput = $('<input type="text" maxlength="2" />').attr('id', 'byteFinderTo' + item.id).val(item.toBlock);
+                var $toLabel = $('<label></label>').attr('for', 'byteFinderTo' + item.id).text(_('To block (hex)'));
+                $toField.append($toInput).append($toLabel);
+
+                var $labelField = $('<div class="col s5 input-field"></div>');
                 var $labelInput = $('<input type="text" />').attr('id', 'byteFinderLabel' + item.id);
                 var $labelLabel = $('<label></label>').attr('for', 'byteFinderLabel' + item.id).text(_('Panel shows now (optional)'));
                 $labelField.append($labelInput).append($labelLabel);
-                var $scanBtn = $('<button class="btn waves-effect waves-light col s4" type="button"></button>')
-                    .text(_('Scan')).prop('disabled', byteFinderScanning)
-                    .on('click', function () { scanByteFinderItem(item.id); });
-                $card.append($('<div class="row"></div>').append($labelField).append($scanBtn));
+
+                // The Scan button only lights up once the label field actually holds something NEW
+                // (non-blank, and different from the last capture's own label) - added 2026-12-25,
+                // Klaus: "das ADD soll nur gehen wenn man was neues im text feld eingegeben hat"
+                // (general confusion about the workflow otherwise: nothing previously stopped
+                // clicking Scan again with a stale or empty label, producing a capture that's
+                // impossible to tell apart from the one before it in the report afterwards).
+                var lastLabel = item.snapshots.length > 0 ? item.snapshots[item.snapshots.length - 1].label : null;
+                function byteFinderIsNewLabel(text) {
+                    var trimmed = (text || '').trim();
+                    return trimmed !== '' && trimmed !== (lastLabel || '').trim();
+                }
+                var $scanBtn = $('<button class="btn waves-effect waves-light col s3" type="button"></button>').text(_('Scan'));
+                var $scanHint = $('<div class="col s12 byteFinderScanHint"></div>').text(_('Enter a new value above first'));
+                function byteFinderUpdateScanButton() {
+                    var canScan = !byteFinderScanning && byteFinderIsNewLabel($labelInput.val());
+                    $scanBtn.prop('disabled', !canScan);
+                    $scanHint.toggle(!byteFinderScanning && !byteFinderIsNewLabel($labelInput.val()));
+                }
+                $labelInput.on('input', byteFinderUpdateScanButton);
+                $scanBtn.on('click', function () { scanByteFinderItem(item.id); });
+                byteFinderUpdateScanButton();
+
+                $card.append($('<div class="row"></div>').append($fromField).append($toField).append($labelField).append($scanBtn).append($scanHint));
+                $card.append($('<span></span>').attr('id', 'byteFinderItemStatus' + item.id));
 
                 if (item.snapshots.length > 0) {
                     var $snapTable = $('<table class="byteFinderSnapshotTable"></table>');

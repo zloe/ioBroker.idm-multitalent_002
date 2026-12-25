@@ -1412,5 +1412,17 @@ systemDictionary = {
         'es': 'vuelto al valor inicial',
         'pl': 'powrót do wartości początkowej',
         'zh-cn': '恢复到初始值'
+    },
+    'Enter a new value above first': {
+        'en': 'Enter a new value above first',
+        'de': 'Zuerst oben einen neuen Wert eingeben',
+        'ru': 'Сначала введите выше новое значение',
+        'pt': 'Introduza primeiro um novo valor acima',
+        'nl': 'Vul hierboven eerst een nieuwe waarde in',
+        'fr': "Saisissez d'abord une nouvelle valeur ci-dessus",
+        'it': 'Inserisci prima un nuovo valore qui sopra',
+        'es': 'Introduce antes un valor nuevo arriba',
+        'pl': 'Najpierw wpisz powyżej nową wartość',
+        'zh-cn': '请先在上面输入一个新的值'
     }
 };

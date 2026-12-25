@@ -209,4 +209,12 @@ label > i[title] {
     color: #e65100;
     font-weight: bold;
 }
+/* Shown next to a disabled "Scan" button (renderByteFinderItems()'s byteFinderUpdateScanButton())
+   while the label field still holds the same text as the last capture (or is empty) - a small,
+   muted nudge rather than an error, since this is the normal state right after a scan completes. */
+.byteFinderScanHint {
+    color: #888;
+    font-size: 0.85em;
+    padding-top: 0;
+}
 
