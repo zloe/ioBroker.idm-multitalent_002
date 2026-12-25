@@ -250,6 +250,19 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.29 (2026-12-25)
+* (zloe) "Byte finder" items (see 2.4.28 below) now scan a whole block *range* instead of one
+  fixed block, after Klaus pointed out the obvious gap right after 2.4.28 shipped: "können es
+  mehrere blöcke sein? ich weiss ja nicht wo es liegen wird, ich habe nur das WP panel vor mir" -
+  not knowing which block a field lives in is the normal starting point for this tool, not
+  something you need to figure out first. Each item now has a from/to block range (same `00`-`20`
+  default as "Data block scan", freely widenable to e.g. `FF`) and every scan captures/diffs the
+  whole range: a block that's consistently rejected (doesn't exist on this firmware) is silently
+  skipped, and every byte offset that changed in some block that DID answer is listed with that
+  block's id alongside it. The live per-item view shows an "X/Y answered" summary per capture
+  instead of raw hex (a whole range's worth would be unreadable inline); the downloadable report
+  still lists every changed (block, offset) pair with its full value history across every capture.
+
 ### 2.4.28 (2026-12-25)
 * (zloe) added a new **"Byte finder"** tab to the admin UI, between "Data block scan" and
   "Read-check" - Klaus, after resolving a couple of field mix-ups by hand (`Heizung.
