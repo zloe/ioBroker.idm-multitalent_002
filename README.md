@@ -250,6 +250,25 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.28 (2026-12-25)
+* (zloe) added a new **"Byte finder"** tab to the admin UI, between "Data block scan" and
+  "Read-check" - Klaus, after resolving a couple of field mix-ups by hand (`Heizung.
+  SchichttrennplatteVorhanden` reading 2817 where the panel said "mit" because it was declared one
+  byte too wide; `Waermepumpe.Ueberhoehung`/`VorverlegeZeit` reading swapped) by diffing raw
+  block-scan hex pasted into chat: "ich hätte trotzdem gerne ein eigenes tab dafür, wo man in einer
+  session gleich ein paar werte erledigen kann mit texteingabe und man mit einem download report
+  button alles aus der session bekommt fürs daten definition anpassen". For each field: add its
+  block, capture a scan, change the setting at the physical panel, scan again (and, ideally, change
+  it back and scan once more) - any byte offset that changes together with the panel and lands back
+  on its original value once reverted is almost certainly that field's real position, regardless of
+  what the current data block definition declares. Any number of fields can be worked through in one
+  sitting, each with its own free-text note and its own series of labeled scans, then one combined
+  report covers everything, ready to use when correcting `lib/datablocks/*.json`. Purely
+  client-side and read-only - it reuses the exact same `startBlockScan`/`getBlockScanProgress`
+  commands "Data block scan" already used, just scoped to one block per item and kept around
+  across several scans to diff against each other, so nothing on the adapter/protocol side needed
+  to change.
+
 ### 2.4.27 (2026-12-25)
 * (zloe) reverted 2.4.26's "pause an in-progress multi-block collection in place, run the write,
   then resume it with a bare re-ask" approach: against Klaus's real S_H726100 hardware this
