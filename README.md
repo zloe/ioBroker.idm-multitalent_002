@@ -250,6 +250,18 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.26 (2026-12-25)
+* (zloe) a write queued while a multi-block collection (sensor or settings) is still in progress
+  now gets a slot between that collection's own re-asks instead of waiting for it to finish or
+  give up entirely - this used to be able to delay a changed value (e.g.
+  `Heizkreis-A.Nenntemperatur`) by up to roughly two minutes when several writes were queued close
+  together, which from the Objects view looked like the value briefly "reverting" before it
+  eventually took effect. Nothing queued is ever dropped or superseded; the collection resumes
+  with the exact same progress and backoff it had before the write interrupted it.
+* (zloe) removed the settings re-read that used to be forced right after every completed write -
+  no longer needed now that a write gets picked up far sooner on its own, and it was only adding
+  another full read cycle's worth of delay before the NEXT queued write got its turn.
+
 ### 2.4.25 (2026-12-25)
 * (zloe) added debug-level logging in `setIDMState()` that records when a state's value changes
   from what was last confirmed - added to help investigate a reported issue where editing a
