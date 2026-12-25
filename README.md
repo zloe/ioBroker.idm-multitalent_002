@@ -250,6 +250,17 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.34 (2026-12-25)
+* (zloe) Three fields byte-finder confirmed today as exact matches for their current
+  declaration - Waermepumpe.Maximaltemperatur, Waermepumpe.MaximaleSpreizung,
+  Heizung.HGL-Temperatur - are now marked "confirmed" directly in S_H726100.json.
+  Waermepumpe.Ueberhoehung and Waermepumpe.VorverlegeZeit, for which two separate
+  byte-finder rounds never found a clean read-side match, are now temporarily
+  writable (conservative placeholder min/max) so Klaus can try writing a value with
+  each field's long-standing function id and check the real control panel for a
+  reaction - a deliberate, documented probe (see KNOWN_UNRESOLVED_DIFFERENCES in
+  lib/idm_datablocks.test.js), not a confirmed fix yet.
+
 ### 2.4.33 (2026-12-25)
 * (zloe) Read-verify mode's confirmations are now persisted: the moment a field reaches
   "confirmed" (a setting) or "reviewed" (a sensor), that status is written straight into
