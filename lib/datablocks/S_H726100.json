@@ -132,7 +132,11 @@
                     "writable": true,
                     "function": 66,
                     "min": -10,
-                    "max": 70
+                    "max": 70,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-25T20:29:14Z"
+                    }
                 },
                 {
                     "statename": "Heizung.ExternerKontakt",
@@ -357,7 +361,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-25T20:29:14Z"
+                    }
                 },
                 {
                     "statename": "",
@@ -1085,7 +1093,11 @@
                     "writable": true,
                     "function": 37,
                     "min": 10,
-                    "max": 90
+                    "max": 90,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2026-12-25T20:29:14Z"
+                    }
                 },
                 {
                     "statename": "Waermepumpe.MinimaleLaufzeit",
@@ -1147,8 +1159,10 @@
                     "description": "Ueberhoehung Stromsperrung",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": 41
+                    "writable": true,
+                    "function": 41,
+                    "min": 0,
+                    "max": 20
                 },
                 {
                     "statename": "Waermepumpe.VorverlegeZeit",
@@ -1156,8 +1170,10 @@
                     "description": "Vorverlegezeit Stromsperrung",
                     "length": 1,
                     "factor": 1,
-                    "writable": false,
-                    "function": 54
+                    "writable": true,
+                    "function": 54,
+                    "min": 0,
+                    "max": 120
                 }
             ],
             "wireLength": 23
