@@ -1203,7 +1203,7 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
     });
 
     describe('onMessage (admin UI "read-verify mode" - see lib/read-verify.js)', () => {
-        let rvAdapter, rvSession, listFieldsStub, captureBaselineStub, testFieldStub;
+        let rvAdapter, rvSession, listFieldsStub, captureBaselineStub, testFieldStub, markFieldConfirmedStub;
         const FIELD_SETTING = { label: 'Foo.Bar', block: 'A', function: 17, writable: true, length: 2, factor: 1, min: 0, max: 100 };
         const FIELD_SENSOR = { label: 'Foo.Baz', block: 'B', function: 99, writable: false, length: 1, factor: 1 };
 
@@ -1228,6 +1228,11 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             await flush();
             rvSession = FakeIdmSession.instances[0];
             rvAdapter.idmControlVersion = 'idm701100'; // pretend a known firmware is already connected
+            // idm-protocol.js is the REAL module here (only lib/read-verify.js is stubbed above), so
+            // without this, a test reaching 'confirmed'/'reviewed' would really write onto the
+            // repo's own shipped lib/datablocks/idm701100.json - stub it out, the same way
+            // sinon.stub(wlAdapter.idm, ...) is already done for write-learn's own tests below.
+            markFieldConfirmedStub = sinon.stub(rvAdapter.idm, 'markFieldConfirmed');
         });
 
         describe('listReadVerifyFields', () => {
@@ -1273,6 +1278,13 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                 const bar = fields.find((f) => f.label === 'Foo.Bar');
                 expect(bar.status).to.equal('confirmed');
                 expect(bar.observationsCount).to.equal(0);
+            });
+
+            it('persists a "setting" field\'s confirmation via idm.markFieldConfirmed() the moment it is confirmed (see idm-protocol.js)', async () => {
+                testFieldStub.resolves({ value: 50, raw: 50, rawHex: '3200', scanOutcome: 'ok', matches: true, investigation: null });
+                rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 17, enteredValue: 50 } });
+                await flush();
+                expect(markFieldConfirmedStub.calledOnceWith('idm701100', 17, 'confirmed')).to.be.true;
             });
         });
 
@@ -1546,6 +1558,24 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
                     expect(rvAdapter.sendTo.calledWith('admin.0', 'getReadVerifyTestProgress', sinon.match({
                         matches: true, status: 'reviewed', observationsCount: 2,
                     }), 'cb3')).to.be.true;
+                });
+
+                it('persists a "sensor" field\'s confirmation via idm.markFieldConfirmed() the moment it becomes reviewed, once only', async () => {
+                    testFieldStub.onCall(0).resolves({ value: 10, raw: 10, rawHex: '0A', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb1', message: { function: 99, enteredValue: 10 } });
+                    await flush();
+                    expect(markFieldConfirmedStub.called, 'not yet - only 1 observation so far').to.be.false;
+
+                    testFieldStub.onCall(1).resolves({ value: 15, raw: 15, rawHex: '0F', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb2', message: { function: 99, enteredValue: 15 } });
+                    await flush();
+                    expect(markFieldConfirmedStub.calledOnceWith('idm701100', 99, 'reviewed')).to.be.true;
+
+                    // a 3rd distinct observation does not re-persist an already-reviewed field
+                    testFieldStub.onCall(2).resolves({ value: 20, raw: 20, rawHex: '14', scanOutcome: 'ok', matches: true, investigation: null });
+                    rvAdapter.onMessage({ command: 'startReadVerifyTest', from: 'admin.0', callback: 'cb3', message: { function: 99, enteredValue: 20 } });
+                    await flush();
+                    expect(markFieldConfirmedStub.calledOnce, 'still only the one call from becoming reviewed').to.be.true;
                 });
 
                 it('does not count the SAME value entered twice as 2 distinct observations', async () => {

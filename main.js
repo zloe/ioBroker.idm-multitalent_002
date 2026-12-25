@@ -144,11 +144,20 @@ class IdmMultitalent002 extends utils.Adapter {
         //                     below) - `investigation` holds what the diff search turned up
         //   - 'ignored'     - Klaus explicitly chose to skip this field for now (see
         //                     handleIgnoreReadVerifyFieldMessage/handleUnignoreReadVerifyFieldMessage)
-        // Deliberately NOT persisted across adapter restarts (same as write-learn's own report) - a
-        // session's results are downloaded as a report, same pattern as write-learn, and folded into
-        // the shipped firmware JSON definition by hand afterwards (see the "volatile" flag's own
-        // 2.4.9 addition for the precedent). Reset only by adapter restart - deliberately NOT cleared
-        // by a single test, so a whole evening's worth of panel visits all accumulate into one report.
+        // This in-memory bookkeeping itself is NOT persisted across an adapter restart (a whole
+        // evening's worth of panel visits should accumulate into one report, so it's deliberately
+        // NOT cleared by a single test either - only a restart resets it). The terminal outcomes
+        // 'confirmed'/'reviewed' ARE persisted though - Klaus, 2026-12-25: "es soll persitiert
+        // werden ob ein datenpunkt in ordnung ist, damit wir nicht immer das gleiche wieder manuell
+        // nachstellen versuchen" - every time a field reaches one of those two statuses, it's
+        // written straight onto that field's own entry in the data blocks file (see
+        // idm-protocol.js's markFieldConfirmed(), called right where the status transition happens
+        // below), the same place a human would otherwise have folded a downloaded report's findings
+        // in "by hand" (see the "volatile" flag's own 2.4.9 addition for that precedent). A fresh
+        // run then seeds its in-memory entry straight from that persisted confirmation the first
+        // time the field is listed (handleListReadVerifyFieldsMessage()) instead of starting back
+        // at 'pending' - 'investigate'/'ignored'/'pending' remain session-only triage states and
+        // are never written to disk, only the two durable "this field is right" outcomes are.
         /** @type {Record<number, {
          *   status: 'pending'|'confirmed'|'reviewed'|'investigate'|'ignored',
          *   observations: Array<{value: number, at: string}>,
@@ -157,6 +166,7 @@ class IdmMultitalent002 extends utils.Adapter {
          *   baselineSummary: { value: number|null, panelValue: number|null, matchesPanel: boolean|null, at: string } | null,
          *   investigation: { outcome: 'found'|'ambiguous'|'not-found'|'baseline-mismatch', searchedElsewhere: boolean, candidates: Array<object>, at: string } | null,
          *   ignoredAt: string | null,
+         *   persistedAt: string | null,
          * }>} */
         this.readVerifyState = {};
         // Same role as this.blockScanResult / writeLearnRunning: true while one single-field test
@@ -1078,6 +1088,7 @@ class IdmMultitalent002 extends utils.Adapter {
         return this.readVerifyState[functionId] || (this.readVerifyState[functionId] = {
             status: 'pending', observations: [], lastOutcome: null,
             baselineSnapshot: null, baselineSummary: null, investigation: null, ignoredAt: null,
+            persistedAt: null,
         });
     }
 
@@ -1101,6 +1112,21 @@ class IdmMultitalent002 extends utils.Adapter {
         try {
             const allFields = readVerify.listFields(this.idm, this.idmControlVersion);
             const fields = await Promise.all(allFields.map(async (field) => {
+                // Seed a field's bookkeeping from a PREVIOUS session's persisted confirmation (see
+                // idm-protocol.js's markFieldConfirmed()) the first time it's seen this session,
+                // instead of letting getOrCreateReadVerifyEntry() default it to 'pending' - Klaus,
+                // 2026-12-25: "damit wir nicht immer das gleiche wieder manuell nachstellen
+                // versuchen". Only applies the FIRST time (readVerifyState has no entry yet) - once
+                // this session has its own bookkeeping for the field (even just from being listed
+                // and left 'pending'), that takes precedence, so e.g. an explicit 'ignored' this
+                // session is never clobbered by an older persisted confirmation on a later list.
+                if (!this.readVerifyState[field.function] && field.persistedConfirmation) {
+                    this.readVerifyState[field.function] = {
+                        status: field.persistedConfirmation.status, observations: [], lastOutcome: null,
+                        baselineSnapshot: null, baselineSummary: null, investigation: null, ignoredAt: null,
+                        persistedAt: field.persistedConfirmation.at,
+                    };
+                }
                 const state = this.getOrCreateReadVerifyEntry(field.function);
                 /** @type {ioBroker.StateValue} */
                 let currentValue = null;
@@ -1123,6 +1149,7 @@ class IdmMultitalent002 extends utils.Adapter {
                     baseline: state.baselineSummary,
                     investigation: state.investigation,
                     ignoredAt: state.ignoredAt,
+                    persistedAt: state.persistedAt || null,
                 });
             }));
             if (obj.callback) this.sendTo(obj.from, obj.command, { fields, version: this.idmControlVersion }, obj.callback);
@@ -1299,6 +1326,7 @@ class IdmMultitalent002 extends utils.Adapter {
                     } else {
                         entry.status = 'confirmed';
                         entry.investigation = null;
+                        this.idm.markFieldConfirmed(this.idmControlVersion, field.function, 'confirmed', (m) => this.log.warn(m));
                     }
                 } else {
                     // A "sensor"/status field: nobody set this value on purpose, so a single match
@@ -1309,7 +1337,10 @@ class IdmMultitalent002 extends utils.Adapter {
                     const tolerance = Math.max(Math.abs(field.factor) / 2, 1e-9);
                     const alreadyHaveThisValue = entry.observations.some((o) => Math.abs(o.value - enteredValue) <= tolerance);
                     if (!alreadyHaveThisValue) entry.observations.push({ value: enteredValue, at });
-                    if (entry.observations.length >= 2) entry.status = 'reviewed';
+                    if (entry.observations.length >= 2 && entry.status !== 'reviewed') {
+                        entry.status = 'reviewed';
+                        this.idm.markFieldConfirmed(this.idmControlVersion, field.function, 'reviewed', (m) => this.log.warn(m));
+                    }
                 }
             } else if (result.investigation) {
                 // A baseline was available and the diff search ran (see testField()) - whatever it
