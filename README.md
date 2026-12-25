@@ -250,6 +250,14 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.30 (2026-12-25)
+* (zloe) fixed the admin UI's tab bar: adding "Byte finder" in 2.4.28 made it five tabs without
+  adjusting their Materialize grid column widths, which still summed to 15 instead of 12 - Klaus'
+  screenshot showed only "Settings", "Data block scan", "Byte finder" and "Read-check"; the last tab,
+  **"EXPERT MODE: write test"**, had silently fallen outside the visible/clickable tab area (not
+  wrapped to a new line) and was unreachable from 2.4.28 onward. Rebalanced the column widths back
+  to summing to 12 (`col s2`/`s3`/`s2`/`s3`/`s2`); all five tabs are reachable again.
+
 ### 2.4.29 (2026-12-25)
 * (zloe) "Byte finder" items (see 2.4.28 below) now scan a whole block *range* instead of one
   fixed block, after Klaus pointed out the obvious gap right after 2.4.28 shipped: "können es
