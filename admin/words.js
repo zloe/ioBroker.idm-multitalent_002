@@ -1448,5 +1448,29 @@ systemDictionary = {
         'es': 'descartado (inconsistente)',
         'pl': 'wykluczone (niespójne)',
         'zh-cn': '已排除(不一致)'
+    },
+    'Testing...': {
+        'en': 'Testing...',
+        'de': 'Wird getestet...',
+        'ru': 'Тестирование...',
+        'pt': 'Testando...',
+        'nl': 'Wordt getest...',
+        'fr': 'Test en cours...',
+        'it': 'Test in corso...',
+        'es': 'Probando...',
+        'pl': 'Testowanie...',
+        'zh-cn': '测试中...'
+    },
+    'Show already confirmed fields too': {
+        'en': 'Show already confirmed fields too',
+        'de': 'Bereits bestätigte Felder auch anzeigen',
+        'ru': 'Показывать также уже подтверждённые поля',
+        'pt': 'Mostrar também os campos já confirmados',
+        'nl': 'Ook al bevestigde velden tonen',
+        'fr': 'Afficher aussi les champs déjà confirmés',
+        'it': 'Mostra anche i campi già confermati',
+        'es': 'Mostrar también los campos ya confirmados',
+        'pl': 'Pokaż też już potwierdzone pola',
+        'zh-cn': '也显示已确认的字段'
     }
 };

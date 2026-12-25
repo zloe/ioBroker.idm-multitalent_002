@@ -528,6 +528,16 @@
          * adapter itself also refuses a second one - see main.js's anyScanOrTestInProgress() - this
          * is just the UI's own reflection of that). */
         var readVerifyBusy = false;
+        /** Function id of the field a baseline capture/test is currently running for (null when
+         * readVerifyBusy is false), plus the status text to show for it - added 2026-12-25, Klaus:
+         * "bei den tests wo gescannt wird sollte in der umgebung des scan button auch die
+         * fortschrittsanzeige sein, weil sonst muss man immer hin und her scrollen um den fortschritt
+         * zu sehen". The single #readVerifyStatus line above the tables (still updated too, for
+         * anyone who prefers to just watch that) is easy to lose track of once there are 100+ rows
+         * and the one being tested has scrolled out of view - renderReadVerifyTables() also shows
+         * this right in that row, next to its own Test/Capture button, no scrolling required. */
+        var readVerifyActiveFunction = null;
+        var readVerifyActiveText = '';
 
         function readVerifyStatusLabel(status) {
             if (status === 'confirmed') return _('confirmed');
@@ -627,13 +637,21 @@
                 }
 
                 var valuePlaceholder = f.writable ? _('after (set at the panel)') : _('current value (read at the panel)');
-                var $row = $('<tr>').attr('id', 'rvRow' + f.function).html(
+                // Shown right next to this row's own Test button while a baseline capture/test is
+                // running for THIS field - added 2026-12-25, Klaus: "bei den tests wo gescannt wird
+                // sollte in der umgebung des scan button auch die fortschrittsanzeige sein, weil
+                // sonst muss man immer hin und her scrollen um den fortschritt zu sehen". The single
+                // #readVerifyStatus line above the tables is still updated too, but with 100+ rows
+                // that line can be scrolled out of view from whichever row triggered it.
+                var isActive = readVerifyActiveFunction === f.function;
+                var activeStatus = isActive ? '<br><span class="rvActiveStatus translate">' + escapeHtml(readVerifyActiveText) + '</span>' : '';
+                var $row = $('<tr>').attr('id', 'rvRow' + f.function).toggleClass('rvActiveRow', isActive).html(
                     '<td>' + escapeHtml(f.label) + extra + '</td>' +
                     '<td>' + escapeHtml(typeLabel) + '</td>' +
                     '<td>' + escapeHtml(readVerifyFormatValue(f.currentValue)) + '</td>' +
                     '<td>' + baselineCell + '</td>' +
                     '<td><input type="text" class="rvValue" style="width:90px" placeholder="' + escapeHtml(valuePlaceholder) + '"></td>' +
-                    '<td><button class="btn-small waves-effect waves-light translate rvTestButton" type="button">' + escapeHtml(_('Test')) + '</button></td>' +
+                    '<td><button class="btn-small waves-effect waves-light translate rvTestButton" type="button">' + escapeHtml(_('Test')) + '</button>' + activeStatus + '</td>' +
                     '<td><button class="btn-small waves-effect waves-light translate rvIgnoreButton" type="button">' + escapeHtml(_('Ignore')) + '</button></td>'
                 );
                 $row.find('.rvBaselineButton').on('click', function () { captureReadVerifyBaseline(f); });
@@ -643,24 +661,38 @@
                 $pendingBody.append($row);
             });
 
-            var $doneBody = $('#readVerifyDoneTable tbody');
+            // Collapsed by default - added 2026-12-25, Klaus: "ok, d.h. die bestätigung der werte ist
+            // jetzt persistiert ... bei unseren read und write tests, da wäre es noch cool wenn man
+            // togglen kann, im default nur die anbieten die noch nicht bestätigt sind, aber
+            // umschaltbar, dass alle angezeigt werden" - now that confirmations persist across
+            // restarts (and the 50 backfilled from 2026-12-13 besides), this table can easily hold
+            // more rows than "Still to confirm" itself, which is exactly the clutter Klaus wants to
+            // be able to hide. The heading above always shows the count either way; only the table's
+            // own rows (and visibility) depend on the checkbox, so a glance still tells you how many
+            // are done without opening the list.
+            var showDone = $('#readVerifyShowDone').is(':checked');
+            var $doneTable = $('#readVerifyDoneTable');
+            $doneTable.toggle(showDone);
+            var $doneBody = $doneTable.find('tbody');
             $doneBody.empty();
-            done.slice().sort(function (a, b) { return a.label.localeCompare(b.label); }).forEach(function (f) {
-                var typeLabel = f.writable ? _('Setting') : _('Sensor');
-                var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
-                var when = f.status === 'ignored' ? (f.ignoredAt || '') : (f.lastOutcome ? f.lastOutcome.at : '');
-                var $row = $('<tr>').addClass('outcome-' + f.status).html(
-                    '<td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td>' +
-                    '<td>' + escapeHtml(readVerifyStatusLabel(f.status)) + '</td>' +
-                    '<td>' + escapeHtml(readVerifyFormatValue(valueText)) + '</td><td>' + escapeHtml(when) + '</td>' +
-                    '<td>' + (f.status === 'ignored' ? '<button class="btn-small waves-effect waves-light translate rvUnignoreButton" type="button">' + escapeHtml(_('Unignore')) + '</button>' : '') + '</td>'
-                );
-                if (f.status === 'ignored') {
-                    $row.find('.rvUnignoreButton').on('click', function () { unignoreReadVerifyField(f); });
-                    if (readVerifyBusy) $row.find('button').prop('disabled', true);
-                }
-                $doneBody.append($row);
-            });
+            if (showDone) {
+                done.slice().sort(function (a, b) { return a.label.localeCompare(b.label); }).forEach(function (f) {
+                    var typeLabel = f.writable ? _('Setting') : _('Sensor');
+                    var valueText = f.lastOutcome && f.lastOutcome.decodedValue !== null ? f.lastOutcome.decodedValue : '';
+                    var when = f.status === 'ignored' ? (f.ignoredAt || '') : (f.lastOutcome ? f.lastOutcome.at : '');
+                    var $row = $('<tr>').addClass('outcome-' + f.status).html(
+                        '<td>' + escapeHtml(f.label) + '</td><td>' + escapeHtml(typeLabel) + '</td>' +
+                        '<td>' + escapeHtml(readVerifyStatusLabel(f.status)) + '</td>' +
+                        '<td>' + escapeHtml(readVerifyFormatValue(valueText)) + '</td><td>' + escapeHtml(when) + '</td>' +
+                        '<td>' + (f.status === 'ignored' ? '<button class="btn-small waves-effect waves-light translate rvUnignoreButton" type="button">' + escapeHtml(_('Unignore')) + '</button>' : '') + '</td>'
+                    );
+                    if (f.status === 'ignored') {
+                        $row.find('.rvUnignoreButton').on('click', function () { unignoreReadVerifyField(f); });
+                        if (readVerifyBusy) $row.find('button').prop('disabled', true);
+                    }
+                    $doneBody.append($row);
+                });
+            }
 
             var $investigateBody = $('#readVerifyInvestigateTable tbody');
             $investigateBody.empty();
@@ -714,6 +746,8 @@
             var panelValue = (panelRaw !== undefined && panelRaw !== '' && !isNaN(parseFloat(panelRaw))) ? parseFloat(panelRaw) : null;
 
             readVerifyBusy = true;
+            readVerifyActiveFunction = field.function;
+            readVerifyActiveText = _('Capturing baseline...');
             renderReadVerifyTables();
             $('#readVerifyStatus').text(_('Capturing baseline...') + ' ' + field.label);
 
@@ -721,6 +755,7 @@
             if (!start || start.error) {
                 $('#readVerifyStatus').text(_('Test failed: ') + ((start && start.error) || _('unknown error')));
                 readVerifyBusy = false;
+                readVerifyActiveFunction = null;
                 renderReadVerifyTables();
                 return;
             }
@@ -732,6 +767,7 @@
                 if (!progress || progress.error) {
                     $('#readVerifyStatus').text(_('Test failed: ') + ((progress && progress.error) || _('unknown error')));
                     readVerifyBusy = false;
+                    readVerifyActiveFunction = null;
                     await loadReadVerifyFields();
                     return;
                 }
@@ -741,6 +777,7 @@
 
             $('#readVerifyStatus').text('');
             readVerifyBusy = false;
+            readVerifyActiveFunction = null;
             await loadReadVerifyFields();
         }
 
@@ -758,6 +795,8 @@
             }
 
             readVerifyBusy = true;
+            readVerifyActiveFunction = field.function;
+            readVerifyActiveText = _('Testing...');
             renderReadVerifyTables();
             $('#readVerifyStatus').text(_('Testing ') + field.label + '...');
 
@@ -765,6 +804,7 @@
             if (!start || start.error) {
                 $('#readVerifyStatus').text(_('Test failed: ') + ((start && start.error) || _('unknown error')));
                 readVerifyBusy = false;
+                readVerifyActiveFunction = null;
                 renderReadVerifyTables();
                 return;
             }
@@ -776,6 +816,7 @@
                 if (!progress || progress.error) {
                     $('#readVerifyStatus').text(_('Test failed: ') + ((progress && progress.error) || _('unknown error')));
                     readVerifyBusy = false;
+                    readVerifyActiveFunction = null;
                     await loadReadVerifyFields();
                     return;
                 }
@@ -791,6 +832,7 @@
                 $('#readVerifyStatus').text(_('Mismatch') + ': ' + _('entered') + ' ' + enteredValue + ', ' + _('adapter reads') + ' ' + progress.decodedValue);
             }
             readVerifyBusy = false;
+            readVerifyActiveFunction = null;
             await loadReadVerifyFields(); // redraws all three tables - this field may have just moved
         }
 
@@ -1010,16 +1052,24 @@
 
         // Runs exactly the same start/poll round-trip as startBlockScan() above, over the item's
         // own block range - see that function's own comment for why this is two round-trips
-        // (start, then short polls) rather than one request covering the whole thing. Only the
-        // global $('#byteFinderScanStatus') status line is updated while polling (not a full
-        // renderByteFinderItems() on every tick, which would rebuild every item's DOM - including
-        // whatever label text is currently being typed into one - roughly once a second for
-        // however long a wide range takes); the item list itself is only (re-)rendered once, right
-        // before the scan starts (to show the disabled buttons) and once again after it ends.
+        // (start, then short polls) rather than one request covering the whole thing. Updates BOTH
+        // the global $('#byteFinderScanStatus') line AND this item's own $('#byteFinderItemStatus'+id)
+        // span right next to its Scan button while polling - added 2026-12-25, Klaus: "bei den tests
+        // wo gescannt wird sollte in der umgebung des scan button auch die fortschrittsanzeige sein,
+        // weil sonst muss man immer hin und her scrollen um den fortschritt zu sehen" (with several
+        // items stacked on the page, the global line at the top is easy to lose track of once
+        // you've scrolled down to a particular item's card). Still not a full renderByteFinderItems()
+        // on every tick though (that would rebuild every item's DOM - including whatever label text
+        // is currently being typed into one - roughly once a second for however long a wide range
+        // takes); the item status span's own text is simply updated in place by id, same as the
+        // global one. The item list itself is only (re-)rendered once, right before the scan starts
+        // (to show the disabled buttons) and once again after it ends.
         async function scanByteFinderItem(id) {
             if (byteFinderScanning) return; // the adapter itself also refuses a second concurrent scan
             var item = byteFinderItems.find(function (i) { return i.id === id; });
             if (!item) return;
+
+            var $itemStatus = $('#byteFinderItemStatus' + id);
 
             // Read the range from THIS item's own From/To inputs, not item.fromBlock/toBlock -
             // added 2026-12-25 after Klaus: "ich kann nach dem 1. scan die blöcke nicht mehr
@@ -1031,12 +1081,12 @@
             var fromNum = parseInt(fromBlock, 16);
             var toNum = parseInt(toBlock, 16);
             if (!/^[0-9A-F]{2}$/.test(fromBlock) || !/^[0-9A-F]{2}$/.test(toBlock) || fromNum > toNum) {
-                $('#byteFinderItemStatus' + id).text(_('invalid block range'));
+                $itemStatus.text(_('invalid block range'));
                 return;
             }
             item.fromBlock = fromBlock;
             item.toBlock = toBlock;
-            $('#byteFinderItemStatus' + id).text('');
+            $itemStatus.text('');
 
             var label = $('#byteFinderLabel' + id).val() || '';
             var $status = $('#byteFinderScanStatus');
@@ -1046,6 +1096,9 @@
             var start = await sendToAdapterPromise('startBlockScan', { from: item.fromBlock, to: item.toBlock });
             if (!start || start.error) {
                 byteFinderScanning = false;
+                // Only the global line, not $itemStatus - renderByteFinderItems() right below rebuilds
+                // this item's whole card (a fresh, empty #byteFinderItemStatus span included) to show
+                // the new, empty-results snapshot row, which would just overwrite it again anyway.
                 $status.text(_('Scan failed: ') + ((start && start.error) || _('unknown error')));
                 item.snapshots.push({ label: label, results: [], time: new Date().toISOString() });
                 renderByteFinderItems();
@@ -1057,19 +1110,28 @@
                 await delay(1000);
                 progress = await sendToAdapterPromise('getBlockScanProgress', {});
                 if (!progress || progress.error || !progress.running) break;
-                $status.text(_('Scanning block ') + hexByte(fromNum + progress.index) + ' (' + (progress.index + 1) + '/' + progress.total + ')...');
+                var progressText = _('Scanning block ') + hexByte(fromNum + progress.index) + ' (' + (progress.index + 1) + '/' + progress.total + ')...';
+                $status.text(progressText);
+                $itemStatus.text(progressText);
             }
 
             byteFinderScanning = false;
             if (!progress || progress.error) {
+                // Same reasoning as the start-failed branch above: only the global line survives the
+                // renderByteFinderItems() right below.
                 $status.text(_('Scan failed: ') + ((progress && progress.error) || _('unknown error')));
                 item.snapshots.push({ label: label, results: [], time: new Date().toISOString() });
                 renderByteFinderItems();
                 return;
             }
             var results = progress.results || [];
-            $status.text(_('Scan complete: ') + results.length + ' ' + _('blocks, ') +
-                results.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered'));
+            var doneText = _('Scan complete: ') + results.length + ' ' + _('blocks, ') +
+                results.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered');
+            $status.text(doneText);
+            // Not $itemStatus.text(doneText) here - renderByteFinderItems() right below rebuilds this
+            // item's whole card (including a fresh, empty #byteFinderItemStatus span) to show the new
+            // snapshot row, which would just overwrite it again - the global line is what's left
+            // holding the final "done" message.
             item.snapshots.push({ label: label, results: results, time: new Date().toISOString() });
             renderByteFinderItems();
         }
@@ -1513,6 +1575,9 @@
                     <label><input class="with-gap" name="readVerifyTypeFilter" type="radio" value="sensors" onchange="renderReadVerifyTables()" /><span class="translate">Sensors only</span></label>
                 </div>
                 <div class="col s12">
+                    <label><input type="checkbox" id="readVerifyShowDone" onchange="renderReadVerifyTables()" /><span class="translate">Show already confirmed fields too</span></label>
+                </div>
+                <div class="col s12">
                     <h6><span class="translate">Still to confirm</span> (<span id="readVerifyPendingCount">0</span>)</h6>
                     <table id="readVerifyPendingTable">
                         <thead>
@@ -1547,7 +1612,7 @@
                 </div>
                 <div class="col s12">
                     <h6><span class="translate">Already confirmed</span> (<span id="readVerifyDoneCount">0</span>)</h6>
-                    <table id="readVerifyDoneTable">
+                    <table id="readVerifyDoneTable" style="display:none">
                         <thead>
                             <tr>
                                 <th class="translate">Field</th>

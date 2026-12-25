@@ -237,4 +237,17 @@ label > i[title] {
     font-size: 0.85em;
     padding-top: 0;
 }
+/* Shown right in a read-verify row's own Test cell while a baseline capture/test is running for
+   THAT field (renderReadVerifyTables()) - added 2026-12-25, Klaus: "bei den tests wo gescannt wird
+   sollte in der umgebung des scan button auch die fortschrittsanzeige sein, weil sonst muss man
+   immer hin und her scrollen um den fortschritt zu sehen". rvActiveRow highlights the whole row too,
+   so it's easy to spot even scrolled half into view. */
+tr.rvActiveRow {
+    background: #fff8e1;
+}
+.rvActiveStatus {
+    color: #8a6d00;
+    font-size: 0.85em;
+    font-weight: bold;
+}
 

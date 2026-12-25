@@ -250,6 +250,24 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.38 (2026-12-25)
+* (zloe) Read-Verify's "Already confirmed" table is now collapsed by default, with a new
+  "Show already confirmed fields too" checkbox to expand it. Klaus: "im default nur die
+  anbieten die noch nicht bestätigt sind, aber umschaltbar, dass alle angezeigt werden."
+  Now that confirmations persist across restarts (2.4.33) plus the 47 backfilled from
+  real-world production use (2.4.37), this list can easily be longer than the fields still
+  needing attention - the heading's count stays visible either way, only the row list itself
+  is hidden until toggled on.
+* (zloe) Scanning/testing progress is now also shown right next to the button that
+  triggered it, not only in a status line near the top of the tab. Klaus: "bei den tests wo
+  gescannt wird sollte in der umgebung des scan button auch die fortschrittsanzeige sein,
+  weil sonst muss man immer hin und her scrollen um den fortschritt zu sehen." Byte finder's
+  per-item scan now also updates that item's own status span next to its Scan button, and
+  Read-Verify's baseline capture/test highlights the specific row being worked on (with its
+  own inline status) instead of only updating the single global status line - useful once
+  the "Still to confirm" table has well over a hundred rows and the one being tested has
+  scrolled out of view.
+
 ### 2.4.37 (2026-12-25)
 * (zloe) Backfilled the 47 datapoints already tracked in
   `lib/datablocks/confirmed/S_H726100.json` (24 confirmed via Klaus' own production
