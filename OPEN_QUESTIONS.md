@@ -117,9 +117,14 @@ Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and
 
 ## Other loose ends (status not confirmed by Klaus as of 2026-12-25)
 
-- EPROM chips pulled from the original installation's Bedienteil ("TERRA-MM 05 07 01") and
-  Steuerung ("TERRA-IO2 05 07 01") - Klaus was planning to build his own Arduino/Raspberry-Pi-based
-  reader (ready-made USB programmers run 50EUR+) to read out the idm701100 firmware's actual
-  register/function-id table directly. Status unknown - ask if this has progressed.
+- Atmel EEPROM chips (32-pin DIP, exact part number not yet known - corrected 2026-12-28, Klaus:
+  "ein atmel, eeprom" - not a generic EPROM as earlier notes here assumed) pulled from the original
+  installation's Bedienteil ("TERRA-MM 05 07 01") and Steuerung ("TERRA-IO2 05 07 01"). Klaus was
+  planning to build his own Arduino/Raspberry-Pi-based reader (ready-made USB programmers run
+  50EUR+) to read out the idm701100 firmware's actual register/function-id table directly - being
+  EEPROM rather than UV-erase EPROM makes this easier (no special erase window/voltage to worry
+  about, parallel read is just address lines + data bus per the datasheet). Status unknown - ask
+  if this has progressed, and if the exact part number (e.g. AT28C256/AT28C010-class) has been
+  read off the chip, since that decides the pinout for the reader.
 - Email drafted to iDM directly (requesting official documentation/cooperation) - sent? Status
   unknown.
