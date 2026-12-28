@@ -167,6 +167,14 @@ Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and
   EEPROM rather than UV-erase EPROM makes this easier (no special erase window/voltage to worry
   about, parallel read is just address lines + data bus per the datasheet). Status unknown - ask
   if this has progressed, and if the exact part number (e.g. AT28C256/AT28C010-class) has been
-  read off the chip, since that decides the pinout for the reader.
+  read off the chip, since that decides the pinout for the reader. **2026-12-28: Klaus wants to
+  hold off on further guessing for the still-open register-identity questions above (real
+  `Waermepumpe.MaximaleSpreizung` min/max, where the old `Ueberhoehung`-block-06 position's stable
+  "30" really comes from, `Waermepumpe.VorverlegeZeit`/function 54) until this EEPROM read-out
+  happens - a real register/function-id table straight from the firmware could settle all of them
+  at once, more reliably than further byte-finder/write-probe guessing.**
+- Panel confirms the real `Waermepumpe.Ueberhoehung` setting genuinely exists and is editable
+  there (0-10 range) - just not yet connected to any byte we read or write. Per the above, parked
+  until the EEPROM read-out, rather than starting a fresh byte-finder search for it now.
 - Email drafted to iDM directly (requesting official documentation/cooperation) - sent? Status
   unknown.
