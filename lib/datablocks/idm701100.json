@@ -348,8 +348,8 @@
                     "description": "max Spreizung",
                     "length": 2,
                     "factor": 1,
-                    "writable": false,
-                    "function": -1
+                    "writable": true,
+                    "function": 41
                 },
                 {
                     "statename": "Heizkreis-A.Schnellabsenkung",
@@ -700,13 +700,13 @@
                     "function": 36
                 },
                 {
-                    "statename": "Waermepumpe.Ueberhoehung",
-                    "field": "ueberHoehung",
-                    "description": "Ueberhoehung Stromsperrung",
+                    "statename": "",
+                    "field": "ueberHoehung_unconfirmed",
+                    "description": "unbekannt (frueher Ueberhoehung Stromsperrung - siehe OPEN_QUESTIONS.md)",
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": 41
+                    "function": -1
                 },
                 {
                     "statename": "Waermepumpe.VorverlegeZeit",

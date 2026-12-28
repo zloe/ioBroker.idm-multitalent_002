@@ -7,20 +7,15 @@ thread opens up; it is not meant to be exhaustive or polished, just current.
 
 ## Register identity leads
 
-### `Waermepumpe.Ueberhoehung` (function 41) / `Waermepumpe.VorverlegeZeit` (function 54) on S_H726100
+### Former `Waermepumpe.Ueberhoehung` (function 41, now merged into `MaximaleSpreizung`) / `Waermepumpe.VorverlegeZeit` (function 54) on S_H726100
 
-Current state in `lib/datablocks/S_H726100.json`: both `writable: true` with an estimated
-`min`/`max`, inherited (name and position) from `idm701100.json`, where they are `writable: false`
-and otherwise unverified on real hardware.
-
-The problem: extensive byte-finder/read-verify testing on Klaus' own real S_H726100 (Dec 2026)
-never found a clean read-side match for either field at its long-declared offset. This led to the
-current `writable: true` + placeholder `min`/`max` on S_H726100 being a **deliberate, temporary
-probe** (shipped 2.4.34) rather than a confirmed fix: the idea was to write a test value using
-each field's long-standing function id and watch the real control panel for any reaction, since
-that's informative even without a read-side match. See `KNOWN_UNRESOLVED_DIFFERENCES` in
-`lib/idm_datablocks.test.js` for the full detail. **Klaus has not yet reported back the result of
-trying this at the panel.**
+History: both fields were `writable: true` with an estimated `min`/`max` on `S_H726100.json`
+(inherited name and position from `idm701100.json`, where they were `writable: false` and otherwise
+unverified on real hardware) - a **deliberate, temporary probe** (shipped 2.4.34), not a confirmed
+fix: extensive byte-finder/read-verify testing on Klaus' own real S_H726100 (Dec 2026) never found a
+clean read-side match for either field at its long-declared offset, so the idea was to write a test
+value using each field's long-standing function id and watch the real control panel for any
+reaction instead. Function 41 is now resolved (below); function 54 is still open.
 
 New lead (2026-12-25, cross-referencing `lib/datablocks/sources/idm712-datatype.txt`): on
 `idm711100.json`/`idm712100.json`, the *same* function ids (41, 54) are assigned to completely
@@ -69,32 +64,44 @@ idm701100 genuinely differing from the rest of that generation's register list.
   anyway, which would fit), or that the value was out of range/rejected, or simply that the right
   panel screen wasn't checked. Still open.
 
-**Net effect: function 41 is resolved (write-side) - it's `MaximaleSpreizung`, confirmed on real
-hardware, not a lead anymore.** Function 54/`VorverlegeZeit` is still unresolved. Two decisions
-pending (not yet acted on, need Klaus's call since renaming a writable state id is a breaking
-change for anyone already using it):
-1. Rename `Waermepumpe.Ueberhoehung` (function 41) to something like `Waermepumpe.MaximaleSpreizung`
-   in `S_H726100.json` (and probably `idm701100.json`) to match the confirmed real identity, and
-   drop/rework the speculative `min`/`max`/`writable` probe accordingly - this is a real behaviour
-   change, not just documentation, so it should get a version bump + changelog entry, unlike the
-   doc-only commits so far.
-2. Separately, work out where (if anywhere) the real 0-10-range Überhöhung setting is actually
-   readable - a fresh, not-yet-started byte-finder search, since it's evidently not where we
-   thought.
+**Resolved and merged in 2.4.39.** Klaus noticed the obvious follow-up question: we already had a
+*separate*, independently read-verify-confirmed `Waermepumpe.MaximaleSpreizung` entry in
+`S_H726100.json`/`idm701100.json` (block `04`, offset 23, confirmed 2026-12-25) - with no `function`
+id of its own (`-1`), because nobody had found what wrote it. That's the other half of the exact
+same real register: block `04` was the correct *read* position, function 41 is the correct *write*
+id - two independent address spaces (see `lib/datablocks/README.md`) that had been reverse-engineered
+separately and never connected. Fixed by merging them into the one block-04 entry
+(`function: 41, writable: true`) and demoting the old, now-known-wrong block-06 entry (which does
+read something real and stable - observed value 30 - just not this) back to unidentified
+(`statename: "", field: "ueberHoehung_unconfirmed", function: -1`). Applied to both `S_H726100.json`
+(real hardware) and `idm701100.json` (same family, same function id, not independently confirmed
+there). See the 2.4.39 changelog entry in `README.md`/`io-package.json` - this is a breaking change
+for anyone with scripts/VIS referencing the old `Waermepumpe.Ueberhoehung` state.
 
-For function 54, still three ways to make progress:
-1. Try a different, more plausible test value/range if `Betriebsstundenausgleich`'s real
-   constraints are known or guessable (an hours counter might reject most writes outright).
-2. Look for behaviour consistent with `Betriebsstundenausgleich` instead - does the byte at its
-   current read offset track/accumulate on its own rather than only changing in response to a
-   write?
-3. Check whether `Waermepumpe.FreigabeKunde` (36) - the third field moved alongside 41/54 in the
-   block-06 reordering - behaves as expected on S_H726100; if it doesn't either, that would
-   strengthen the idea that all three were relocated/reassigned together for a reason, not by
-   chance.
+Still open:
+- **Real `min`/`max` for `Waermepumpe.MaximaleSpreizung`**: not set (Klaus: "nein, bitte als offenen
+  Punkt festhalten ... generell die min max werte kann ich am display/panel mal ermitteln") - he can
+  read the real panel-enforced range off the display/panel when he gets to it. Currently unbounded
+  (no `min`/`max` keys at all - same pattern used elsewhere in these files for writable fields with
+  an unconfirmed range).
+- **What's actually at the old block-06 offset** (the now-unidentified `ueberHoehung_unconfirmed`
+  field, stable real value 30): unknown. A fresh byte-finder target.
+- **Function 54 / `Waermepumpe.VorverlegeZeit`**: still unresolved, no equivalent pre-existing
+  duplicate found for it (checked - no second `Betriebsstundenausgleich`-named entry exists yet in
+  S_H726100/idm701100). Klaus's write test (value 31) produced no observable panel reaction -
+  inconclusive. Three ways to make progress:
+  1. Try a different, more plausible test value/range if `Betriebsstundenausgleich`'s real
+     constraints are known or guessable (an hours counter might reject most writes outright).
+  2. Look for behaviour consistent with `Betriebsstundenausgleich` instead - does the byte at its
+     current read offset track/accumulate on its own rather than only changing in response to a
+     write?
+  3. Check whether `Waermepumpe.FreigabeKunde` (36) - the third field moved alongside 41/54 in the
+     block-06 reordering - behaves as expected on S_H726100; if it doesn't either, that would
+     strengthen the idea that all three were relocated/reassigned together for a reason, not by
+     chance.
 
-Next step: waiting on Klaus - whether to rename function 41 now (and if so, version bump it), and
-whether/how to keep chasing function 54 and the real Überhöhung read position.
+Next step: waiting on Klaus for the real `MaximaleSpreizung` min/max (whenever he gets to reading it
+off the panel), and for any of the function-54 leads above.
 
 ## Source documents
 

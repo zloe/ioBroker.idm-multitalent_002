@@ -250,6 +250,21 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.39 (2026-12-28)
+* (zloe) Fixed a long-standing misidentification on S_H726100/idm701100: `function` id 41,
+  previously labelled `Waermepumpe.Ueberhoehung` (inherited, unverified, from idm701100's
+  source documentation), is actually `Waermepumpe.MaximaleSpreizung` - confirmed by writing a
+  test value through the adapter and watching the real control panel's "Max Spreizung VL/RL"
+  change accordingly. `Waermepumpe.MaximaleSpreizung` already existed as a separate,
+  read-verify-confirmed entry with no known `function` id; the two have been merged into one
+  field (now both readable and writable). The old `Waermepumpe.Ueberhoehung` state is gone -
+  **if you have scripts/VIS referencing it, update them to `Waermepumpe.MaximaleSpreizung`**.
+  The byte position it used to occupy does read something real and stable, just not
+  Ueberhoehung or anything else identified yet - see `OPEN_QUESTIONS.md`.
+* (zloe) `Waermepumpe.VorverlegeZeit` (function 54) remains an open, unresolved probe - a
+  write test produced no observable reaction on the real panel, which is inconclusive. See
+  `OPEN_QUESTIONS.md`.
+
 ### 2.4.38 (2026-12-25)
 * (zloe) Read-Verify's "Already confirmed" table is now collapsed by default, with a new
   "Show already confirmed fields too" checkbox to expand it. Klaus: "im default nur die
