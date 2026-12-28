@@ -49,17 +49,52 @@ these are exactly the same three fields (and nothing else in that block) adds a 
 independent reason to suspect they were handled specially - consistent with their meaning on
 idm701100 genuinely differing from the rest of that generation's register list.
 
-**Not proven** - different firmware generations can legitimately repurpose the same function id
-for something else, so this is still a lead, not a conclusion. Three ways to make progress:
-1. Klaus tries the current `writable: true` probe at the panel - does anything happen at all?
-2. Independent of (1), look for behaviour consistent with `MaximaleSpreizung`/
-   `Betriebsstundenausgleich` instead - e.g. does the byte at that offset track/accumulate on its
-   own (an hours-compensation counter) rather than only changing in response to a write?
-3. Check whether `Waermepumpe.FreigabeKunde` (36) - the third field moved alongside 41/54 - itself
-   behaves as expected on S_H726100; if it doesn't either, that would strengthen the idea that all
-   three got relocated/reassigned together for a reason, not by chance.
+**Panel write-probe result (2026-12-28, Klaus, on real S_H726100 hardware):**
 
-Next step: waiting on Klaus for any of the above.
+- **Function 41**: wrote value `3` via the adapter's `Waermepumpe.Ueberhoehung` state. Real
+  control panel's **"Max Spreizung VL/RL"** setting changed to **3K** (Klaus recalls it was 10K
+  before; he's set it back). **This confirms function 41 is `MaximaleSpreizung`, not
+  `Ueberhoehung`** - matching idm711100/idm712100's own labelling exactly, not the
+  idm701100-inherited name. The read-side mismatch (stable, implausible "30" at the declared
+  block/offset) is a *separate* problem: writing addresses purely by function id, with no block
+  involved at all (`create_set_value_message`), while reading is a wholly independent block+offset
+  decode - confirming the write identity says nothing about whether the current read position is
+  also correct, and here it clearly isn't (ioBroker's read-back still shows the unrelated 30
+  regardless of what's written). Where the real, panel-confirmed 0-10 "Überhöhung" setting (if it
+  is in fact still a real, distinct, separately-writable setting on S_H726100 at all) can be *read*
+  back is still completely unknown.
+- **Function 54**: wrote value `31` via `Waermepumpe.VorverlegeZeit`. **No observable effect found
+  anywhere on the panel** - inconclusive. Could mean function 54 isn't `VorverlegeZeit` either
+  (`Betriebsstundenausgleich`, an accumulator, wouldn't be expected to react visibly to a write
+  anyway, which would fit), or that the value was out of range/rejected, or simply that the right
+  panel screen wasn't checked. Still open.
+
+**Net effect: function 41 is resolved (write-side) - it's `MaximaleSpreizung`, confirmed on real
+hardware, not a lead anymore.** Function 54/`VorverlegeZeit` is still unresolved. Two decisions
+pending (not yet acted on, need Klaus's call since renaming a writable state id is a breaking
+change for anyone already using it):
+1. Rename `Waermepumpe.Ueberhoehung` (function 41) to something like `Waermepumpe.MaximaleSpreizung`
+   in `S_H726100.json` (and probably `idm701100.json`) to match the confirmed real identity, and
+   drop/rework the speculative `min`/`max`/`writable` probe accordingly - this is a real behaviour
+   change, not just documentation, so it should get a version bump + changelog entry, unlike the
+   doc-only commits so far.
+2. Separately, work out where (if anywhere) the real 0-10-range Überhöhung setting is actually
+   readable - a fresh, not-yet-started byte-finder search, since it's evidently not where we
+   thought.
+
+For function 54, still three ways to make progress:
+1. Try a different, more plausible test value/range if `Betriebsstundenausgleich`'s real
+   constraints are known or guessable (an hours counter might reject most writes outright).
+2. Look for behaviour consistent with `Betriebsstundenausgleich` instead - does the byte at its
+   current read offset track/accumulate on its own rather than only changing in response to a
+   write?
+3. Check whether `Waermepumpe.FreigabeKunde` (36) - the third field moved alongside 41/54 in the
+   block-06 reordering - behaves as expected on S_H726100; if it doesn't either, that would
+   strengthen the idea that all three were relocated/reassigned together for a reason, not by
+   chance.
+
+Next step: waiting on Klaus - whether to rename function 41 now (and if so, version bump it), and
+whether/how to keep chasing function 54 and the real Überhöhung read position.
 
 ## Source documents
 
