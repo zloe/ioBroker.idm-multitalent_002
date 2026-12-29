@@ -176,5 +176,16 @@ Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and
 - Panel confirms the real `Waermepumpe.Ueberhoehung` setting genuinely exists and is editable
   there (0-10 range) - just not yet connected to any byte we read or write. Per the above, parked
   until the EEPROM read-out, rather than starting a fresh byte-finder search for it now.
+- Two small follow-ups from testing the 2.4.40 `getHealth` feature against this same field, also
+  parked until the EEPROM read-out (2026-12-29, Klaus: "wir lassen das mal bis wir den code der WP
+  lesen können"): (1) the now-orphaned `Waermepumpe.Ueberhoehung` object (empty `statename` since
+  2.4.39 - the adapter no longer creates/updates it at all) is just left in place for now, not
+  actively deleted; (2) `fieldWriteRejected` findings currently rely on ioBroker core actually
+  rejecting an out-of-range `setStateAsync` call (confirmed by unit test to work correctly on our
+  side, but never confirmed against a real, currently-live field on real hardware - the field
+  Klaus tried this on turned out to be the orphaned one above, so nothing could have fired).
+  Switching to checking our own known min/max directly in `setIDMState()` (we already have it in
+  `stateNameMap`), instead of depending on how core's rejection behaves, was discussed as the more
+  robust fix - also parked for the same reason.
 - Email drafted to iDM directly (requesting official documentation/cooperation) - sent? Status
   unknown.
