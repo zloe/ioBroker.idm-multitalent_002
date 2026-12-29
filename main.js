@@ -196,6 +196,13 @@ class IdmMultitalent002 extends utils.Adapter {
     statesCreated;
     statesSubscribed;
     idmControlVersion;
+    // Set alongside idmControlVersion (see the onVersion hook in onReady()): whether a bundled or
+    // custom data block definition exists for it. false means the heat pump itself is talking to
+    // us fine, but we have no idea how to decode its blocks - surfaced via getHealth() (see
+    // handleGetHealthMessage()) as a config-lens finding, not just the one-off startup log
+    // warning. undefined until the first onVersion.
+    /** @type {boolean | undefined} */
+    idmControlVersionSupported;
     connectedToIDM;
     stateNameMap = new Map();
     // Last value actually confirmed for a state - either read from the heat pump, or a write
@@ -203,6 +210,19 @@ class IdmMultitalent002 extends utils.Adapter {
     // rejected by sendValue() (out of range), so the UI doesn't keep showing a value that was
     // never actually sent.
     lastAckedValue = new Map();
+    // Tracks state writes rejected by ioBroker core's own common.min/common.max object
+    // validation - this fires even for setIDMState()'s plain read-back writes (polling), not
+    // just user-initiated ones (see setIDMState() below). Surfaced via getHealth() (ioBroker's
+    // "system health" feature - see handleGetHealthMessage()) instead of only ever showing up as
+    // a repeating log warning, since a field whose real hardware values regularly fall outside
+    // its declared min/max almost always means the data block definition's min/max (or the
+    // field's whole identity) is wrong - exactly what happened with
+    // Waermepumpe.Ueberhoehung/MaximaleSpreizung (see the 2.4.39 changelog entry and
+    // OPEN_QUESTIONS.md). Keyed by stateName, one entry per field (latest rejection only - not a
+    // counter, since even a single occurrence already means the schema is wrong). Not persisted
+    // across restarts, same as the rest of this file's in-memory session bookkeeping.
+    /** @type {Map<string, { value: any, message: string, at: string }>} */
+    healthFieldWriteErrors = new Map();
     // Wire lengths auto-learned from real traffic (see IdmSession#learnWireLengthFrom()),
     // persisted to measuredWireLengthsStateId so they survive a restart instead of having to be
     // re-learned from scratch every time - see loadMeasuredWireLengths() (read + seed, called
@@ -278,7 +298,10 @@ class IdmMultitalent002 extends utils.Adapter {
             this.log.debug(`setIDMState: ${stateName} ${previous} -> ${value}`);
         }
         this.lastAckedValue.set(stateName, value);
-        this.setStateAsync(stateName, value, true).catch(e => this.log.error('failed to set state ' + stateName + ': ' + e));
+        this.setStateAsync(stateName, value, true).catch(e => {
+            this.log.error('failed to set state ' + stateName + ': ' + e);
+            this.healthFieldWriteErrors.set(stateName, { value, message: String(e), at: new Date().toISOString() });
+        });
     }
 
     /**
@@ -440,7 +463,8 @@ class IdmMultitalent002 extends utils.Adapter {
                 },
                 onVersion: (version) => {
                     this.idmControlVersion = version;
-                    if (this.idm.dataDefinitions.has(version)) {
+                    this.idmControlVersionSupported = this.idm.dataDefinitions.has(version);
+                    if (this.idmControlVersionSupported) {
                         const sourceKind = this.idm.isCustomDefinition(version) ? 'custom override' : 'bundled';
                         this.log.info('heat pump reports version "' + version + '" - using its ' + sourceKind + ' data block definition (' + this.idm.dataSources.get(version) + ')');
                     } else {
@@ -659,6 +683,10 @@ class IdmMultitalent002 extends utils.Adapter {
         }
         if (obj.command === 'getReadVerifyTestProgress') {
             this.handleGetReadVerifyTestProgressMessage(obj);
+            return;
+        }
+        if (obj.command === 'getHealth') {
+            this.handleGetHealthMessage(obj);
             return;
         }
         if (obj.callback) this.sendTo(obj.from, obj.command, { error: 'unknown command "' + obj.command + '"' }, obj.callback);
@@ -1383,6 +1411,82 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         this.sendTo(obj.from, obj.command, { error: 'no read-verify test has been started' }, obj.callback);
+    }
+
+    /**
+     * Builds the array ioBroker's "system health" feature expects back from a `getHealth` message
+     * (see handleGetHealthMessage() below) - `common.supportedMessages.health: true` in
+     * io-package.json advertises that we answer it. Each entry is a `HealthFinding`: `check` (a
+     * stable id so a user can silence just this one), `severity` ('error'/'warning'/'info'),
+     * `lens` (which area of admin's health score it counts against - 'config' for both of ours,
+     * since both point at a wrong/missing data block definition rather than something currently
+     * broken at runtime), `title`/`message` (localized, `en`/`de` - the only languages this
+     * adapter's own UI ships), and an optional `subject`/`link`. Returns `[]` when nothing is
+     * wrong - never null/undefined, so a caller can always treat the result as an array. Klaus,
+     * 2026-12-29: "maybe we can also use this new feature of iobroker" - this deliberately starts
+     * with just the two findings we already have the bookkeeping for (see
+     * idmControlVersionSupported and healthFieldWriteErrors above); a checksum/retry-rate finding
+     * was also discussed but needs a sensible threshold worked out first, so it's left for later.
+     * @returns {Array<object>}
+     */
+    buildHealthFindings() {
+        const findings = [];
+
+        if (this.idmControlVersion && this.idmControlVersionSupported === false) {
+            findings.push({
+                check: 'unsupportedFirmwareVersion',
+                severity: 'error',
+                lens: 'config',
+                subject: this.idmControlVersion,
+                title: {
+                    en: 'Unsupported heat pump firmware',
+                    de: 'Nicht unterstützte Wärmepumpen-Firmware',
+                },
+                message: {
+                    en: 'The heat pump reports version "' + this.idmControlVersion + '", for which no data ' +
+                        'block definition is bundled with this adapter - no sensor or settings data can be ' +
+                        'read or written. See the README ("Unsupported or not fully working firmware?") for ' +
+                        'how to supply a custom data block definition.',
+                    de: 'Die Wärmepumpe meldet die Version "' + this.idmControlVersion + '", für die keine ' +
+                        'Datenblock-Definition im Adapter enthalten ist - es können keine Sensor- oder ' +
+                        'Einstellungsdaten gelesen oder geschrieben werden. Siehe README ("Unsupported or not ' +
+                        'fully working firmware?") zum Hinterlegen einer eigenen Datenblock-Definition.',
+                },
+            });
+        }
+
+        for (const [stateName, info] of this.healthFieldWriteErrors) {
+            findings.push({
+                check: 'fieldWriteRejected',
+                severity: 'warning',
+                lens: 'config',
+                subject: stateName,
+                title: {
+                    en: 'Field value rejected by ioBroker',
+                    de: 'Feldwert von ioBroker abgelehnt',
+                },
+                message: {
+                    en: '"' + stateName + '" received a value (' + info.value + ') from the heat pump that ' +
+                        'ioBroker rejected (' + info.message + ') - this field\'s declared min/max (or its ' +
+                        'whole identity) in the data block definition is likely wrong.',
+                    de: '"' + stateName + '" hat von der Wärmepumpe einen Wert (' + info.value + ') erhalten, ' +
+                        'den ioBroker abgelehnt hat (' + info.message + ') - die hinterlegte min/max-Grenze ' +
+                        '(oder die Zuordnung selbst) für dieses Feld ist vermutlich falsch.',
+                },
+                link: '#tab-objects/select/' + this.namespace + '.' + stateName,
+            });
+        }
+
+        return findings;
+    }
+
+    /**
+     * Answers a `getHealth` message (see buildHealthFindings() above) - admin's "system health"
+     * page sends this once it's opened, nothing else triggers it.
+     * @param {ioBroker.Message} obj
+     */
+    handleGetHealthMessage(obj) {
+        if (obj.callback) this.sendTo(obj.from, obj.command, this.buildHealthFindings(), obj.callback);
     }
 
     /**

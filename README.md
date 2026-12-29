@@ -250,6 +250,17 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.40 (2026-12-29)
+* (zloe) Added support for ioBroker's "system health" feature (`common.supportedMessages.health`,
+  the `getHealth` message admin's System Health page sends). Klaus: "maybe we can also use this
+  new feature of iobroker". Two findings so far, both built from things only this adapter knows:
+  an unsupported heat pump firmware version (no bundled/custom data block definition for it), and
+  a field whose decoded value ioBroker's own core keeps rejecting against its declared min/max -
+  almost always a sign the data block definition itself is wrong, as it turned out to be for
+  `Waermepumpe.Ueberhoehung`/`MaximaleSpreizung` (see 2.4.39). Purely additive - older js-controller/
+  admin versions that don't know about `getHealth` simply never send it, same minimum versions as
+  before.
+
 ### 2.4.39 (2026-12-28)
 * (zloe) Fixed a long-standing misidentification on S_H726100/idm701100: `function` id 41,
   previously labelled `Waermepumpe.Ueberhoehung` (inherited, unverified, from idm701100's

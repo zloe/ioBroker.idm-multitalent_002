@@ -583,6 +583,77 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
         });
     });
 
+    describe('getHealth (ioBroker\'s "system health" feature - see buildHealthFindings())', () => {
+        async function reportVersionAndCreateStates(version) {
+            session.hooks.onVersion(version);
+            await flush();
+            await flush();
+        }
+
+        it('returns an empty array when nothing is wrong', async () => {
+            await reportVersionAndCreateStates('idm701100');
+            adapter.onMessage({ command: 'getHealth', from: 'admin.0', callback: 'cb1' });
+            expect(adapter.sendTo.calledOnceWith('admin.0', 'getHealth', [], 'cb1')).to.be.true;
+        });
+
+        it('does nothing (no reply) if no callback is given, like every other command', async () => {
+            await reportVersionAndCreateStates('idm701100');
+            expect(() => adapter.onMessage({ command: 'getHealth', from: 'admin.0' })).to.not.throw();
+            expect(adapter.sendTo.called).to.be.false;
+        });
+
+        it('flags an unsupported firmware version as an error-severity "config" finding', async () => {
+            await reportVersionAndCreateStates('totally_unknown_version');
+            expect(adapter.idmControlVersionSupported).to.be.false;
+
+            adapter.onMessage({ command: 'getHealth', from: 'admin.0', callback: 'cb1' });
+
+            const findings = adapter.sendTo.firstCall.args[2];
+            expect(findings).to.have.lengthOf(1);
+            expect(findings[0]).to.include({ check: 'unsupportedFirmwareVersion', severity: 'error', lens: 'config', subject: 'totally_unknown_version' });
+            expect(findings[0].title.en).to.be.a('string').and.not.empty;
+            expect(findings[0].title.de).to.be.a('string').and.not.empty;
+        });
+
+        it('does not flag a recognized firmware version', async () => {
+            await reportVersionAndCreateStates('idm701100');
+            expect(adapter.idmControlVersionSupported).to.be.true;
+
+            adapter.onMessage({ command: 'getHealth', from: 'admin.0', callback: 'cb1' });
+            expect(adapter.sendTo.firstCall.args[2]).to.deep.equal([]);
+        });
+
+        it('flags a field whose decoded value ioBroker\'s own core rejected (wrong min/max/identity)', async () => {
+            await reportVersionAndCreateStates('idm701100');
+            sinon.stub(adapter, 'setStateAsync').rejects(new Error('has value "30" greater than max "20"'));
+
+            adapter.setIDMState('Waermepumpe.MaximaleSpreizung', 30);
+            await flush();
+
+            adapter.onMessage({ command: 'getHealth', from: 'admin.0', callback: 'cb1' });
+            const findings = adapter.sendTo.lastCall.args[2];
+            expect(findings).to.have.lengthOf(1);
+            expect(findings[0]).to.include({ check: 'fieldWriteRejected', severity: 'warning', lens: 'config', subject: 'Waermepumpe.MaximaleSpreizung' });
+            expect(findings[0].message.en).to.match(/30/);
+            expect(findings[0].link).to.equal(`#tab-objects/select/${adapter.namespace}.Waermepumpe.MaximaleSpreizung`);
+        });
+
+        it('keeps only the latest rejection per field, not a growing list', async () => {
+            await reportVersionAndCreateStates('idm701100');
+            sinon.stub(adapter, 'setStateAsync').rejects(new Error('nope'));
+
+            adapter.setIDMState('Waermepumpe.MaximaleSpreizung', 30);
+            await flush();
+            adapter.setIDMState('Waermepumpe.MaximaleSpreizung', 31);
+            await flush();
+
+            adapter.onMessage({ command: 'getHealth', from: 'admin.0', callback: 'cb1' });
+            const findings = adapter.sendTo.lastCall.args[2];
+            expect(findings.filter(f => f.subject === 'Waermepumpe.MaximaleSpreizung')).to.have.lengthOf(1);
+            expect(findings[0].message.en).to.match(/31/);
+        });
+    });
+
     describe('onMessage (admin UI "write-learn mode" - see lib/write-learn.js)', () => {
         let wlAdapter, wlSession, runWriteLearnTestStub, buildPresetStub, listPresetsStub;
 
