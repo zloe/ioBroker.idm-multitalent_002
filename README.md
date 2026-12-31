@@ -250,6 +250,15 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.43 (2026-12-31)
+* (zloe) Trimmed `common.news` back under ioBroker's hard 20-entry limit. 2.4.41/2.4.42 pushed it
+  to 22 entries, which the official `io-package.json` schema (and the adapter test suite's own
+  package-file check) reject outright - this is exactly what made the "Test and Release" CI run
+  fail right after 2.4.42 was pushed. Dropped the two oldest entries (2.4.21/2.4.22) in that
+  release and, to make room for this one, the now-oldest (2.4.23) here - purely a maintenance
+  trim, no functional change. Since `check-and-lint` gates both `adapter-tests` and `deploy`,
+  2.4.42 never actually got as far as publishing to npm.
+
 ### 2.4.42 (2026-12-31)
 * (zloe) Enabled ioBroker's Sentry crash-reporting plugin (`common.plugins.sentry` in
   `io-package.json`) with Klaus' own Sentry.io project DSN - js-controller now automatically
