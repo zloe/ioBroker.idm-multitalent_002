@@ -280,6 +280,17 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 2.4.48 (2026-12-31)
+* (zloe) Increased the Sentry opt-in checkbox's left padding from 24px (2.4.45) to 64px - 24px still
+  left the checkbox's icon inside ioBroker admin's invisible left-edge swipe-detection dead zone in
+  at least one real browser/window combination, so a mouse click directly on the icon still did
+  nothing there even after 2.4.45 (confirmed working via keyboard and via the admin's own save
+  pipeline, so this was specifically a click-position issue, not a save bug - see 2.4.46/2.4.47).
+  The dead zone's exact width appears to depend on window size/zoom/sidebar state rather than being
+  fixed, so this is now a deliberately generous margin instead of a tightly measured one. Clicking
+  the label text next to the icon, or using the keyboard (Tab + Space), has always worked and is
+  unaffected either way.
+
 ### 2.4.47 (2026-12-31)
 * (zloe) The "Send anonymous usage info to Sentry" setting (added as an inert checkbox in 2.4.44,
   confirmed to save correctly end-to-end in 2.4.45/2.4.46) now actually does something when turned
