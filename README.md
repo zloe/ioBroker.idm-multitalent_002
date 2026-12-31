@@ -280,6 +280,26 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 2.4.49 (2026-12-31)
+* (zloe) Fixed the actual root cause of the Sentry checkbox not responding to mouse clicks - the
+  2.4.45/2.4.46/2.4.48 left-padding increases were treating a symptom, not the cause, and this was
+  only confirmed by capturing the real click events live against a running instance, comparing a
+  working checkbox against the broken one. Root cause: ioBroker admin's own `js/adapter-settings.js`
+  re-binds a click handler on every `class="value"` checkbox's label text that manually toggles it
+  (`$input.prop('checked', !$input.prop('checked')).trigger('change')`) - but, unlike another, more
+  complete handler elsewhere in that same file (explicitly commented "workaround for materialize
+  checkbox problem"), this one never calls `preventDefault()`/`stopImmediatePropagation()`. Without
+  those, the browser's own native "a click on a `<label>`'s content forwards to its checkbox"
+  behaviour *also* fires afterwards and toggles `.checked` a second time, silently cancelling the
+  manual toggle back out - net visible effect: nothing happens. This only affects checkboxes with
+  `class="value"` (explaining why the "Show already confirmed fields too" checkbox on the
+  "Read-check" tab, which has no `class="value"`, was never affected) and never affected Space-key
+  toggling (which dispatches its click straight on the `<input>`, never through this span-click
+  path at all). Fixed by re-binding our own, correct version of that same handler shortly after
+  admin's own startup processing has had its turn (`fixCheckboxClickHandler()` in
+  `admin/index_m.html`) - verified live, before and after, via a captured click-event log, that
+  this removes the double-toggle and restores normal mouse clicking.
+
 ### 2.4.48 (2026-12-31)
 * (zloe) Increased the Sentry opt-in checkbox's left padding from 24px (2.4.45) to 64px - 24px still
   left the checkbox's icon inside ioBroker admin's invisible left-edge swipe-detection dead zone in

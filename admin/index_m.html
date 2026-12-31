@@ -48,6 +48,42 @@
             if (M) M.Tabs.init(document.querySelectorAll('.tabs'));
             populateWriteLearnPresets();
             loadReadVerifyFields();
+            fixCheckboxClickHandler();
+        }
+
+        // Works around a real bug in ioBroker admin's OWN js/adapter-settings.js (confirmed live,
+        // v8.5.3, via a captured event log - not a theory): for every `class="value"` checkbox, it
+        // re-binds a click handler on the checkbox's sibling <span> (its "filled-in" Materialize
+        // style support) that manually toggles `.checked` and triggers 'change' - but, unlike an
+        // earlier, more complete handler it overwrites (visible in the same file, for plain
+        // `input[type="checkbox"]+span` without `class="value"`), it never calls
+        // preventDefault()/stopImmediatePropagation(). Without those, the browser's own native
+        // "click on a <label>'s content forwards to its checkbox" behaviour ALSO fires afterwards
+        // and toggles `.checked` a SECOND time, silently cancelling the manual toggle back out. Net
+        // effect: a mouse click on a `class="value"` checkbox's icon or label text visibly does
+        // nothing - confirmed by comparing against the (non-"value") "Show already confirmed fields
+        // too" checkbox on the "Read-check" tab, which never goes through this `.value`-specific
+        // rebinding and works fine with the mouse. Space-key toggling was never affected either,
+        // since focusing the checkbox directly and pressing Space dispatches its click straight on
+        // the <input> itself, bypassing the span entirely. Re-binds our OWN, correct version of the
+        // same handler (manual toggle + preventDefault + stopImmediatePropagation) on every
+        // `class="value"` checkbox's span, a little later (setTimeout) so it is still the one left
+        // in place once admin's own startup processing (which this page does not control the timing
+        // of) has had its turn - verified live against a running instance that this removes the
+        // double-toggle and makes a real mouse click work again.
+        function fixCheckboxClickHandler() {
+            setTimeout(function () {
+                $('.value[type="checkbox"]').each(function () {
+                    var $input = $(this);
+                    $input.next('span').off('click').on('click', function (event) {
+                        if (!$input.prop('disabled')) {
+                            $input.prop('checked', !$input.prop('checked')).trigger('change');
+                        }
+                        event.preventDefault();
+                        event.stopImmediatePropagation();
+                    });
+                });
+            }, 250);
         }
 
         // This will be called by the admin adapter when the user presses the save button
