@@ -1491,7 +1491,16 @@
                 <input type="text" class="value" id="dataBlocksDir" />
                 <label for="dataBlocksDir" class="translate">Custom data blocks directory (absolute path, optional - one JSON file per firmware version, overrides the matching built-in definition; leave empty to only use the built-in definitions)</label>
             </div>
-            <div class="col s12">
+            <div class="col s12" style="padding-left: 24px;">
+                <!-- The 24px left padding is NOT cosmetic - without it, the checkbox's clickable icon
+                     sits in ioBroker admin's own invisible left-edge swipe-to-open-drawer detection
+                     strip (a MUI SwipeableDrawer "PrivateSwipeArea-root" div, roughly 16-20px wide,
+                     overlaid above the instance-config iframe), which silently swallows the click
+                     before it ever reaches this page - confirmed live in Klaus's own admin (v8.5.3):
+                     clicking directly on the checkbox icon did nothing, while clicking the label text
+                     a bit further right worked fine. Every other field on this tab is a full-width
+                     text input (no exact-pixel click target), so they aren't affected - checkboxes are
+                     the one control narrow/precise enough to land in that dead zone. -->
                 <label><input type="checkbox" class="value" id="sentryTelemetry" /><span class="translate">Send anonymous usage info to Sentry (adapter version, detected heat pump firmware, and whether reading/writing works) - helps with further development. Off by default. No sensor/setting values or any other details are ever sent, separate from (and in addition to) crash reporting, which is unaffected by this setting.</span></label>
             </div>
 

@@ -279,6 +279,16 @@ correctly. This setting exists to close exactly that gap, with the minimum infor
 nothing more.
 
 ## Changelog
+### 2.4.45 (2026-12-31)
+* (zloe) Fixed: the new "Send anonymous usage info to Sentry" checkbox (added in 2.4.44) couldn't
+  actually be ticked in some setups - clicking directly on its icon did nothing. Root cause:
+  ioBroker admin's own left-edge swipe-to-open-drawer detection area (a few pixels wide) overlapped
+  the checkbox and silently swallowed the click before it reached this page - confirmed live
+  (clicking the label text instead of the icon worked fine, which was the giveaway that pointed at
+  something outside this adapter rather than a markup bug). Fixed by giving the checkbox a bit of
+  left padding so its icon sits clear of that zone. Nothing about what the setting does or sends
+  changed - it's still off by default.
+
 ### 2.4.44 (2026-12-31)
 * (zloe) Added a new "Send anonymous usage info to Sentry" instance setting (off by default) - see
   [Sentry error reporting and usage info](#sentry-error-reporting-and-usage-info) above for exactly
