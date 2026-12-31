@@ -404,6 +404,14 @@ class IdmMultitalent002 extends utils.Adapter {
     async onReady() {
         // Initialize your adapter here
 
+        // Immediate, unambiguous feedback on the Sentry opt-in setting's actual persisted
+        // state - added because the admin UI checkbox itself has been unreliable (see
+        // CHANGELOG/README): logging it here reads straight from this.config, bypassing any
+        // browser/admin-UI caching, so a quick look at the log after changing the setting and
+        // waiting for the adapter restart tells you for certain whether the change actually
+        // took effect, without needing to open the Objects view.
+        this.log.info('Sentry telemetry opt-in: ' + (this.config.sentryTelemetry ? 'enabled' : 'disabled'));
+
         // Reload the hardware data block definitions now that this.config is available: if
         // "Custom data blocks directory" is set in the instance configuration, any per-version
         // file in there (see lib/datablocks/README.md for the format) replaces the matching

@@ -279,6 +279,18 @@ correctly. This setting exists to close exactly that gap, with the minimum infor
 nothing more.
 
 ## Changelog
+### 2.4.46 (2026-12-31)
+* (zloe) Added: the adapter now logs the Sentry opt-in setting's actual state ("enabled"/"disabled")
+  once at startup, read directly from the saved config. After changing the setting (and waiting for
+  the automatic adapter restart that follows any config change), you can check the log for a
+  definitive answer on whether the change actually took effect, instead of relying on what the admin
+  UI shows. Background: the save mechanism itself (checkbox -> admin "Save"/"Save and close" ->
+  `native.sentryTelemetry`) was re-verified end-to-end live against a running instance in this
+  release and works correctly, both via mouse click and via keyboard (Space). If the checkbox still
+  doesn't seem to save correctly in your own browser, try a hard refresh (Ctrl+Shift+R) or clear the
+  browser's cache for the admin page before reporting it as a bug - a stale cached copy of the
+  config page was the most likely explanation found while investigating this.
+
 ### 2.4.45 (2026-12-31)
 * (zloe) Fixed: the new "Send anonymous usage info to Sentry" checkbox (added in 2.4.44) couldn't
   actually be ticked in some setups - clicking directly on its icon did nothing. Root cause:
