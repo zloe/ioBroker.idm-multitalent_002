@@ -249,7 +249,43 @@ Example screenshots of objects:
 ![Warmwasser](resources/ioBrokerAdapter-Warmwasser.jpg)
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
+## Sentry error reporting and usage info
+Since 2.4.42, this adapter's `io-package.json` has its own Sentry.io project configured
+(`common.plugins.sentry.dsn`). This is handled centrally by ioBroker's own
+[`@iobroker/plugin-sentry`](https://github.com/ioBroker/plugin-sentry) - the adapter itself
+contains no reporting code for this part. It automatically sends a report **only when the adapter
+process crashes** (an uncaught exception or unhandled promise rejection), tagged with generic,
+non-adapter-specific info such as the Node.js version, OS platform, and js-controller version -
+nothing about your heat pump, its readings, or your configuration.
+
+**New in 2.4.44 - "Send anonymous usage info to Sentry" setting (instance config, off by
+default):** this release only adds the checkbox itself; nothing is sent yet even if you enable it,
+because the adapter won't actually act on it until a later release. It's being shipped ahead of
+time so the setting is already visible, documented, and off by default before it starts doing
+anything - and so Klaus can let existing users know it's coming and what it's for before it does.
+Once it's wired up, turning it on will make the adapter occasionally send a single short Sentry
+Logs entry (not an error/crash report) containing only:
+* the adapter version,
+* the heat pump firmware version it detected, and
+* a bare "read" / "write" status word confirming communication is working.
+
+It will never include any sensor reading, any configured setting value, or anything else specific
+to your installation - and it stays entirely separate from (and isn't needed for) the automatic
+crash reporting described above, which is unaffected by this setting either way. The reason for
+adding it at all: Sentry's automatic crash reporting only ever tells us about installations that
+crash - since this adapter essentially never crashes in practice, it currently gives no visibility
+into how many installations exist, which versions/firmware they run, or whether they're working
+correctly. This setting exists to close exactly that gap, with the minimum information needed and
+nothing more.
+
 ## Changelog
+### 2.4.44 (2026-12-31)
+* (zloe) Added a new "Send anonymous usage info to Sentry" instance setting (off by default) - see
+  [Sentry error reporting and usage info](#sentry-error-reporting-and-usage-info) above for exactly
+  what it is, why, and what it will (and won't) ever send. This release adds only the setting
+  itself, documented and defaulting to off; the adapter doesn't act on it yet - that's deliberately
+  being held back for a later release, so the setting can be announced to existing users first.
+
 ### 2.4.43 (2026-12-31)
 * (zloe) Trimmed `common.news` back under ioBroker's hard 20-entry limit. 2.4.41/2.4.42 pushed it
   to 22 entries, which the official `io-package.json` schema (and the adapter test suite's own

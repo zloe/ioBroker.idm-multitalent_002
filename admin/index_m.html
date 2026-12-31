@@ -1491,6 +1491,9 @@
                 <input type="text" class="value" id="dataBlocksDir" />
                 <label for="dataBlocksDir" class="translate">Custom data blocks directory (absolute path, optional - one JSON file per firmware version, overrides the matching built-in definition; leave empty to only use the built-in definitions)</label>
             </div>
+            <div class="col s12">
+                <label><input type="checkbox" class="value" id="sentryTelemetry" /><span class="translate">Send anonymous usage info to Sentry (adapter version, detected heat pump firmware, and whether reading/writing works) - helps with further development. Off by default. No sensor/setting values or any other details are ever sent, separate from (and in addition to) crash reporting, which is unaffected by this setting.</span></label>
+            </div>
 
         </div>
 
