@@ -250,6 +250,16 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.41 (2026-12-31)
+* (zloe) Downgraded a harmless, self-healing multi-block collection give-up (when the heat pump's
+  control doesn't finish replying to a batched sensor/settings block request within the allotted
+  re-asks - a known, by-design fallback that simply retries the whole group from scratch next
+  turn, with no data lost) from a `warn`-level log entry to `info`-level. It was never actually a
+  fault - just normal, occasional line/timing variance - but showing up as a warning falsely
+  suggested a problem (Klaus, after it appeared twice in one day's log with nothing actually
+  wrong: "am liebsten wäre mir ja gar keine Fehlermeldung"). Purely a logging-severity change; the
+  collection/retry mechanism itself (timing, re-ask counts, data handling) is unchanged.
+
 ### 2.4.40 (2026-12-29)
 * (zloe) Added support for ioBroker's "system health" feature (`common.supportedMessages.health`,
   the `getHealth` message admin's System Health page sends). Klaus: "maybe we can also use this

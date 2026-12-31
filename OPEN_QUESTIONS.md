@@ -187,5 +187,18 @@ Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and
   Switching to checking our own known min/max directly in `setIDMState()` (we already have it in
   `stateNameMap`), instead of depending on how core's rejection behaves, was discussed as the more
   robust fix - also parked for the same reason.
+- Multi-block collection give-up warning ("multi-block collection for sensor gave up after 21
+  re-ask(s), still missing ..."): Klaus saw this twice in one day's log (2026-12-30, 11:09 missing
+  0C,0D; 14:09 missing 0B) and checked the surrounding week's logs with me (2026-12-31) - no
+  occurrences on the other 6 days checked (25.-29., 31.12.), so not a daily/constant pattern, more
+  likely transient line-quality variance on that one day. Since this give-up is confirmed harmless
+  and self-healing (nothing lost, whole group simply re-read next turn), 2.4.41 downgraded its log
+  level from `warn` to `info` so it no longer looks like a fault. Debug-level logging was NOT
+  enabled on Klaus' instance when this happened, so we couldn't see the actual re-ask sequence
+  (how many distinct partial replies arrived, whether a block appeared then vanished, etc.) - if
+  it recurs and he wants to look at actually tuning `multiBlockMaxReasks`/the reask backoff
+  (currently 20 re-asks, 900ms-4000ms adaptive delay - unchanged in 2.4.41), turning on debug
+  logging for the instance beforehand would give us real data to decide from, rather than
+  guessing.
 - Email drafted to iDM directly (requesting official documentation/cooperation) - sent? Status
   unknown.
