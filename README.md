@@ -258,27 +258,40 @@ process crashes** (an uncaught exception or unhandled promise rejection), tagged
 non-adapter-specific info such as the Node.js version, OS platform, and js-controller version -
 nothing about your heat pump, its readings, or your configuration.
 
-**New in 2.4.44 - "Send anonymous usage info to Sentry" setting (instance config, off by
-default):** this release only adds the checkbox itself; nothing is sent yet even if you enable it,
-because the adapter won't actually act on it until a later release. It's being shipped ahead of
-time so the setting is already visible, documented, and off by default before it starts doing
-anything - and so Klaus can let existing users know it's coming and what it's for before it does.
-Once it's wired up, turning it on will make the adapter occasionally send a single short Sentry
-Logs entry (not an error/crash report) containing only:
+**"Send anonymous usage info to Sentry" setting (instance config, off by default):** added in
+2.4.44 as just the checkbox (the adapter didn't act on it yet, so it could be announced to existing
+users first); active since 2.4.47. When turned on, the adapter sends a single short, info-level
+Sentry message once per adapter start (right after it detects the heat pump's firmware), containing
+only:
 * the adapter version,
 * the heat pump firmware version it detected, and
-* a bare "read" / "write" status word confirming communication is working.
+* a bare "read/write working" / "read/write not working" status word (the same signal already used
+  for this adapter's "system health" finding about unsupported firmware: a recognized firmware
+  means both reading and writing are expected to work, an unrecognized one means neither is).
 
 It will never include any sensor reading, any configured setting value, or anything else specific
 to your installation - and it stays entirely separate from (and isn't needed for) the automatic
-crash reporting described above, which is unaffected by this setting either way. The reason for
-adding it at all: Sentry's automatic crash reporting only ever tells us about installations that
-crash - since this adapter essentially never crashes in practice, it currently gives no visibility
-into how many installations exist, which versions/firmware they run, or whether they're working
-correctly. This setting exists to close exactly that gap, with the minimum information needed and
-nothing more.
+crash reporting described above, which is unaffected by this setting either way. If the Sentry
+plugin itself is unavailable for some reason, turning this setting on simply has no effect (nothing
+to send it through) - it never causes an error. The reason for adding it at all: Sentry's automatic
+crash reporting only ever tells us about installations that crash - since this adapter essentially
+never crashes in practice, it previously gave no visibility into how many installations exist,
+which versions/firmware they run, or whether they're working correctly. This setting exists to
+close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 2.4.47 (2026-12-31)
+* (zloe) The "Send anonymous usage info to Sentry" setting (added as an inert checkbox in 2.4.44,
+  confirmed to save correctly end-to-end in 2.4.45/2.4.46) now actually does something when turned
+  on: once per adapter start, right after the heat pump's firmware is detected, the adapter sends a
+  single short info-level Sentry message via ioBroker's own Sentry plugin (`getPluginInstance
+  ('sentry').getSentryObject()`) containing only the adapter version, the detected firmware version,
+  and whether this adapter knows how to read/write that firmware's data (reusing the same
+  `idmControlVersionSupported` signal `buildHealthFindings()`'s "unsupportedFirmwareVersion" finding
+  already relies on). No sensor reading or setting value is ever included. If the Sentry plugin
+  isn't available for any reason, this is silently a no-op - never an error. See README ("Sentry
+  error reporting and usage info") for the exact wording sent and why this exists.
+
 ### 2.4.46 (2026-12-31)
 * (zloe) Added: the adapter now logs the Sentry opt-in setting's actual state ("enabled"/"disabled")
   once at startup, read directly from the saved config. After changing the setting (and waiting for

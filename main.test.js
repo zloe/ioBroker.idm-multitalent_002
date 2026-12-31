@@ -61,6 +61,10 @@ class FakeAdapterBase extends EventEmitter {
         };
         this.subscribeStates = sinon.stub();
         this.sendTo = sinon.stub();
+        // Real adapter-core's getPluginInstance('sentry') returns undefined unless the Sentry
+        // plugin is actually enabled for this instance - same default here; tests for
+        // reportSentryTelemetry() override this per-case with their own fake plugin/SDK.
+        this.getPluginInstance = sinon.stub().returns(undefined);
         // Real adapter-core fires 'ready' asynchronously, after the subclass constructor
         // (and its event registrations) has finished running.
         process.nextTick(() => this.emit('ready'));
@@ -1819,6 +1823,100 @@ describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => 
             const versionCall = customAdapter.log.info.getCalls().find(c => /heat pump reports version "idm701100"/.test(c.args[0]));
             expect(versionCall, 'expected a log.info call naming the selected definition').to.exist;
             expect(versionCall.args[0]).to.match(/using its custom override data block definition/);
+        });
+    });
+
+    describe('reportSentryTelemetry (opt-in "Send anonymous usage info to Sentry" setting)', () => {
+        /** A minimal stand-in for the object @iobroker/plugin-sentry's getSentryObject() returns. */
+        const makeFakeSentry = () => ({ setTags: sinon.stub(), captureMessage: sinon.stub() });
+
+        /** Builds a fresh adapter with the given config/plugin wiring, same pattern as the outer
+         * beforeEach - needed here so each test controls config.sentryTelemetry and the fake
+         * Sentry plugin independently. */
+        const buildAdapter = async (config, pluginInstance) => {
+            FakeIdmSession.instances = [];
+            const createAdapter = proxyquire('./main.js', {
+                '@iobroker/adapter-core': { Adapter: FakeAdapterBase, '@noCallThru': true },
+                './lib/idm-session': { IdmSession: FakeIdmSession, '@noCallThru': true },
+            });
+            const a = createAdapter({ config });
+            if (pluginInstance !== undefined) a.getPluginInstance = sinon.stub().returns(pluginInstance);
+            clock.runMicrotasks();
+            await flush();
+            return { a, s: FakeIdmSession.instances[0] };
+        };
+
+        it('does nothing when sentryTelemetry is off (the default) - plugin is never even looked up', async () => {
+            const fakeSentry = makeFakeSentry();
+            const { a, s } = await buildAdapter(
+                { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90 }, // no sentryTelemetry
+                { getSentryObject: () => fakeSentry },
+            );
+            s.hooks.onVersion('idm701100');
+            await flush();
+
+            expect(a.getPluginInstance.called, 'should not even look up the plugin when opted out').to.be.false;
+            expect(fakeSentry.captureMessage.called).to.be.false;
+        });
+
+        it('sends adapter version, firmware and a working status once the firmware is known, when opted in', async () => {
+            const fakeSentry = makeFakeSentry();
+            const { s } = await buildAdapter(
+                { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90, sentryTelemetry: true },
+                { getSentryObject: () => fakeSentry },
+            );
+            s.hooks.onVersion('idm701100'); // a known version - read/write expected to work
+            await flush();
+
+            expect(fakeSentry.setTags.calledOnce).to.be.true;
+            const tags = fakeSentry.setTags.firstCall.args[0];
+            expect(tags.idmFirmware).to.equal('idm701100');
+            expect(tags.idmAdapterVersion).to.be.a('string').and.not.empty;
+
+            expect(fakeSentry.captureMessage.calledOnce).to.be.true;
+            const [message, level] = fakeSentry.captureMessage.firstCall.args;
+            expect(level).to.equal('info');
+            expect(message).to.match(/idm701100/);
+            expect(message).to.match(/working/);
+            expect(message).to.not.match(/not working/);
+        });
+
+        it('reports "not working" for a firmware with no known data block definition', async () => {
+            const fakeSentry = makeFakeSentry();
+            const { s } = await buildAdapter(
+                { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90, sentryTelemetry: true },
+                { getSentryObject: () => fakeSentry },
+            );
+            s.hooks.onVersion('totally-unknown-version');
+            await flush();
+
+            const [message] = fakeSentry.captureMessage.firstCall.args;
+            expect(message).to.match(/not working/);
+        });
+
+        it('only sends once per adapter run, even if onVersion fires again (e.g. after a reconnect)', async () => {
+            const fakeSentry = makeFakeSentry();
+            const { s } = await buildAdapter(
+                { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90, sentryTelemetry: true },
+                { getSentryObject: () => fakeSentry },
+            );
+            s.hooks.onVersion('idm701100');
+            await flush();
+            s.hooks.onVersion('idm701100');
+            await flush();
+
+            expect(fakeSentry.captureMessage.calledOnce, 'should not send a second time').to.be.true;
+        });
+
+        it('is a silent no-op when opted in but the Sentry plugin/SDK is not available', async () => {
+            const { a, s } = await buildAdapter(
+                { tcpserverip: '10.0.0.1', tcpserverport: 4001, reconnectinterval: 90, sentryTelemetry: true },
+                undefined, // getPluginInstance('sentry') returns undefined, as it does when Sentry is disabled
+            );
+            expect(() => s.hooks.onVersion('idm701100')).to.not.throw();
+            await flush();
+
+            expect(a.log.error.called, 'should never surface as an error').to.be.false;
         });
     });
 });

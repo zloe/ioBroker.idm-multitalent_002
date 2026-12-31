@@ -17,6 +17,11 @@ const { runWriteLearnTest } = require('./lib/write-learn');
 const { buildPreset, listPresets } = require('./lib/write-learn-presets');
 const readVerify = require('./lib/read-verify');
 
+// Used only by reportSentryTelemetry() (see below) - read once at module load instead of via
+// `this.version`/`this.common.version` (whose exact population timing in the Adapter base class
+// isn't something this file wants to depend on).
+const ADAPTER_VERSION = require('./package.json').version;
+
 /**
  * Renders a WriteLearnTestResult's (or restore's) `changes` array as one compact, plain-text log
  * line - same information as the admin UI's own changesToHtml() (admin/index_m.html), just without
@@ -223,6 +228,9 @@ class IdmMultitalent002 extends utils.Adapter {
     // across restarts, same as the rest of this file's in-memory session bookkeeping.
     /** @type {Map<string, { value: any, message: string, at: string }>} */
     healthFieldWriteErrors = new Map();
+    // Set by reportSentryTelemetry() once it has actually sent something, so it only ever reports
+    // once per adapter run (onVersion can fire more than once, e.g. after a reconnect).
+    sentryTelemetryReported = false;
     // Wire lengths auto-learned from real traffic (see IdmSession#learnWireLengthFrom()),
     // persisted to measuredWireLengthsStateId so they survive a restart instead of having to be
     // re-learned from scratch every time - see loadMeasuredWireLengths() (read + seed, called
@@ -481,6 +489,7 @@ class IdmMultitalent002 extends utils.Adapter {
                     this.setStateAsync('idm_control_version', version, true)
                         .catch(e => this.log.error('failed to set idm_control_version: ' + e));
                     this.CreateStates().catch(e => this.log.error('failed to create states: ' + e));
+                    this.reportSentryTelemetry();
                 },
                 onNeedStates: () => {
                     if (!this.statesCreated) {
@@ -1419,6 +1428,59 @@ class IdmMultitalent002 extends utils.Adapter {
             return;
         }
         this.sendTo(obj.from, obj.command, { error: 'no read-verify test has been started' }, obj.callback);
+    }
+
+    /**
+     * Sends the one-time, opt-in usage ping described in the admin UI's "Send anonymous usage info
+     * to Sentry" setting (see README's "Sentry error reporting and usage info" section): the
+     * adapter version, the detected heat pump firmware, and whether this adapter actually knows how
+     * to read/write that firmware's data (reusing idmControlVersionSupported - the same signal
+     * buildHealthFindings() above already uses for its "unsupportedFirmwareVersion" finding: a
+     * supported firmware means both read and write are expected to work, an unsupported one means
+     * neither is). No sensor or setting VALUES are ever included - only these three pieces of
+     * metadata, matching exactly what the checkbox's own label promises. A no-op whenever
+     * `sentryTelemetry` is off (the default), before the firmware is known yet, or after it has
+     * already reported once this run. Call it again (safely - the already-reported guard only
+     * blocks resending, not rechecking) after onVersion fires, since a reconnect can call onVersion
+     * more than once per run.
+     */
+    reportSentryTelemetry() {
+        if (!this.config.sentryTelemetry) return;
+        if (this.sentryTelemetryReported) return;
+        if (!this.idmControlVersion) return;
+
+        let sentryInstance;
+        try {
+            const sentryPlugin = typeof this.getPluginInstance === 'function' && this.getPluginInstance('sentry');
+            sentryInstance = sentryPlugin && typeof sentryPlugin.getSentryObject === 'function' && sentryPlugin.getSentryObject();
+        } catch (e) {
+            this.log.debug('Sentry telemetry: could not access the Sentry plugin (' + e + ') - skipping');
+            return;
+        }
+        if (!sentryInstance) {
+            // e.g. Sentry disabled instance-wide, or the plugin/SDK isn't available for some other
+            // reason - opting in has no effect in that case, there's simply nothing to send through.
+            this.log.debug('Sentry telemetry is opted in, but the Sentry plugin is not available - nothing sent');
+            return;
+        }
+
+        const working = this.idmControlVersionSupported === true;
+        try {
+            sentryInstance.setTags({
+                idmAdapterVersion: ADAPTER_VERSION,
+                idmFirmware: this.idmControlVersion,
+            });
+            sentryInstance.captureMessage(
+                'idm-multitalent telemetry: adapter ' + ADAPTER_VERSION + ', firmware ' + this.idmControlVersion +
+                ', read/write ' + (working ? 'working' : 'not working (unsupported firmware)'),
+                'info',
+            );
+            this.sentryTelemetryReported = true;
+            this.log.debug('Sentry telemetry sent (opted in): adapter ' + ADAPTER_VERSION + ', firmware ' +
+                this.idmControlVersion + ', working=' + working);
+        } catch (e) {
+            this.log.debug('Sentry telemetry: sending failed (' + e + ') - will retry after the next reconnect');
+        }
     }
 
     /**
