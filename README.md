@@ -250,6 +250,14 @@ Example screenshots of objects:
 ![Status](resources/ioBrokerAdapter-Status.jpg)
 
 ## Changelog
+### 2.4.42 (2026-12-31)
+* (zloe) Enabled ioBroker's Sentry crash-reporting plugin (`common.plugins.sentry` in
+  `io-package.json`) with Klaus' own Sentry.io project DSN - js-controller now automatically
+  reports this adapter's uncaught exceptions and unhandled promise rejections to that project.
+  Uses Klaus' own free-tier Sentry account, not the shared ioBroker-hosted one (which needs a
+  separate request/review process), so no dependency on that. Purely additive - older
+  js-controller versions that don't know about this plugin config simply ignore it.
+
 ### 2.4.41 (2026-12-31)
 * (zloe) Downgraded a harmless, self-healing multi-block collection give-up (when the heat pump's
   control doesn't finish replying to a batched sensor/settings block request within the allotted
