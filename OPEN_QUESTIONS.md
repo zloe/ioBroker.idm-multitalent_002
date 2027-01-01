@@ -145,6 +145,39 @@ specific blocker.
 
 ## Official ioBroker repository submission - punch list
 
+**2027-01-01: decisions made, rename implemented in this repo (v3.0.0).** Klaus decided: version
+3.0.0 (not 2.5.0); new name `idm-multitalent` / `iobroker.idm-multitalent` (dropping the `-002`
+suffix entirely from the package name, not just hyphenating it - display title stays
+"iDM Multitalent.002" so the model-variant info isn't lost to users); history adapter mix among
+users unknown, so the migration section documents both the universal Alias-ID approach and the
+sql-specific raw-database approach. All done in v3.0.0: `package.json`/`io-package.json` renamed
+(name, title casing, icon, repository/homepage/bugs URLs, `common.adminUI.config: "materialize"`
+replacing the deprecated `common.materialize` flag), icon file renamed, internal class name and
+adapter-identity string in `main.js` renamed, `admin/index_m.html`'s internal diagnostic-tool
+strings renamed, `package-lock.json` regenerated, README updated (badges, install instructions, a
+new "Renaming / migration from idm-multitalent_002" section, changelog entry) - full test suite
+(426 unit + 47 package-consistency tests) and eslint both pass clean after the rename.
+
+**Still to do, and all of it needs Klaus's own credentials/access (can't be done from this
+sandbox):**
+- **Rename the GitHub repo itself**: `zloe/ioBroker.idm-multitalent_002` ->
+  `zloe/ioBroker.idm-multitalent` (repo Settings -> rename - GitHub redirects the old URL
+  automatically, no need to create a new repo).
+- **Publish the new npm package**: first `npm publish` of `iobroker.idm-multitalent` happens as
+  part of applying this release (normal `apply-release.ps1` flow - npm publishing itself runs via
+  the `test-and-release.yml` CI workflow on the `vX.Y.Z` tag push, same as every release so far,
+  just now under the new package name).
+- **Deprecate the old npm package** once the new one is live:
+  `npm deprecate iobroker.idm-multitalent_002 "renamed to iobroker.idm-multitalent - see https://github.com/zloe/ioBroker.idm-multitalent for migration instructions"`
+  - needs Klaus's own npm login.
+- **Final live repochecker run** before opening the official-repository submission PR: paste the
+  (renamed) repo URL at https://adapter-check.iobroker.in/, or run `npx @iobroker/repochecker
+  <url>` from Klaus's own machine - this sandbox could only read the checker's rule source, not run
+  it live against the repo (`api.github.com` is blocked here).
+- **Open the actual submission PR** to `ioBroker/ioBroker.repositories` once the above is green.
+
+Below is the research this was based on, kept for reference.
+
 Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and 2026-12.
 **2027-01-01: re-researched from scratch** - installed `@iobroker/repochecker` (the actual tool
 behind https://adapter-check.iobroker.in/ and the repository PR review, current npm version

@@ -40,7 +40,7 @@ function changesToLogText(changes) {
     }).join('; ');
 }
 
-class IdmMultitalent002 extends utils.Adapter {
+class IdmMultitalent extends utils.Adapter {
 
     /**
      * @param {Partial<utils.AdapterOptions>} [options={}]
@@ -48,7 +48,7 @@ class IdmMultitalent002 extends utils.Adapter {
     constructor(options) {
         super({
             ...options,
-            name: 'idm-multitalent_002'
+            name: 'idm-multitalent'
         });
         this.statesCreated = false;
         this.statesSubscribed = false;
@@ -1635,8 +1635,8 @@ if (require.main !== module) {
     /**
      * @param {Partial<utils.AdapterOptions>} [options={}]
      */
-    module.exports = (options) => new IdmMultitalent002(options);
+    module.exports = (options) => new IdmMultitalent(options);
 } else {
     // otherwise start the instance directly
-    new IdmMultitalent002();
+    new IdmMultitalent();
 }

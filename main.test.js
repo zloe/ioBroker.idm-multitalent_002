@@ -123,7 +123,7 @@ const flush = async () => {
     for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-describe('main.js - IdmMultitalent002 (ioBroker glue around IdmSession)', () => {
+describe('main.js - IdmMultitalent (ioBroker glue around IdmSession)', () => {
     let clock, adapter, session;
 
     beforeEach(async () => {

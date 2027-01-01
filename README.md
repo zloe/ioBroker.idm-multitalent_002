@@ -1,4 +1,4 @@
-![Logo](admin/idm-multitalent_002.png)
+![Logo](admin/idm-multitalent.png)
 
 **Attention!** 
 This is an open source adapter from an individual that is not related to the manufacturer, no warranty or guarantees! 
@@ -6,16 +6,21 @@ This is an open source adapter from an individual that is not related to the man
 IDM agreed to the publishing of this work.
 
 ***You might loose warranty from the manufacturer!***
-# ioBroker.idm-multitalent_002
-[![NPM version](https://img.shields.io/npm/v/iobroker.idm-multitalent_002.svg)](https://www.npmjs.com/package/iobroker.idm-multitalent_002)
-[![Downloads](https://img.shields.io/npm/dm/iobroker.idm-multitalent_002.svg)](https://www.npmjs.com/package/iobroker.idm-multitalent_002)
-![Number of Installations](https://iobroker.live/badges/idm-multitalent_002-installed.svg)
-![Current version in stable repository](https://iobroker.live/badges/idm-multitalent_002-stable.svg)
-[![NPM](https://nodei.co/npm/iobroker.idm-multitalent_002.png?downloads=true)](https://nodei.co/npm/iobroker.idm-multitalent_002/)
+# ioBroker.idm-multitalent
+[![NPM version](https://img.shields.io/npm/v/iobroker.idm-multitalent.svg)](https://www.npmjs.com/package/iobroker.idm-multitalent)
+[![Downloads](https://img.shields.io/npm/dm/iobroker.idm-multitalent.svg)](https://www.npmjs.com/package/iobroker.idm-multitalent)
+![Number of Installations](https://iobroker.live/badges/idm-multitalent-installed.svg)
+![Current version in stable repository](https://iobroker.live/badges/idm-multitalent-stable.svg)
+[![NPM](https://nodei.co/npm/iobroker.idm-multitalent.png?downloads=true)](https://nodei.co/npm/iobroker.idm-multitalent/)
 
-**Tests:** ![Test and Release](https://github.com/zloe/ioBroker.idm-multitalent_002/workflows/Test%20and%20Release/badge.svg)
+**Tests:** ![Test and Release](https://github.com/zloe/ioBroker.idm-multitalent/workflows/Test%20and%20Release/badge.svg)
 
-## idm-multitalent_002 adapter for ioBroker
+> **Renamed from `idm-multitalent_002` / `iobroker.idm-multitalent_002` as of v3.0.0.** If you're
+> running an existing instance under the old name, nothing breaks by itself, but it won't receive
+> further updates - see [Renaming / migration](#renaming--migration-from-idm-multitalent_002) below
+> for how to move to the renamed adapter, including your logged history.
+
+## idm-multitalent adapter for ioBroker
 Read sensor data and read and write settings of a iDM heatpump with multitalent.002 control.
 
 Currently following versions are supported (if your version is not listed, or doesn't fully work, see [Unsupported or not fully working firmware?](#unsupported-or-not-fully-working-firmware) below):
@@ -43,7 +48,7 @@ control - no code or technical knowledge needed:
    report with every block's raw, unprocessed reply.
 3. Check the adapter's log for a line naming the exact firmware version your control reported (for
    example `idm601100`) - the report alone doesn't include it.
-4. Open a [new issue on GitHub](https://github.com/zloe/ioBroker.idm-multitalent_002/issues/new)
+4. Open a [new issue on GitHub](https://github.com/zloe/ioBroker.idm-multitalent/issues/new)
    and attach the downloaded report together with that version string. That's normally everything
    needed to add or correct support for your model.
 
@@ -280,6 +285,19 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.0 (2027-01-01)
+* (zloe) **Renamed the adapter**: `idm-multitalent_002` (npm `iobroker.idm-multitalent_002`) ->
+  `idm-multitalent` (npm `iobroker.idm-multitalent`), ahead of submitting to the official ioBroker
+  adapter repository, whose checker blocks underscores in the adapter name for new submissions
+  (`E4021`). This is the last release under the old name/package - see
+  [Renaming / migration](#renaming--migration-from-idm-multitalent_002) above for how to move an
+  existing instance over, including carrying over logged history if you want to.
+* (zloe) Admin UI: replaced the deprecated `common.materialize: true` flag with the current
+  `common.adminUI.config: "materialize"` property in `io-package.json`. No visible or functional
+  change - confirmed (by reading the official `@iobroker/repochecker` source directly) that
+  `"materialize"` remains a fully valid, non-deprecated admin UI type, so the hand-written
+  `admin/index_m.html` UI itself did not need to change at all for this.
+
 ### 2.4.49 (2026-12-31)
 * (zloe) Fixed the actual root cause of the Sentry checkbox not responding to mouse clicks - the
   2.4.45/2.4.46/2.4.48 left-padding increases were treating a symptom, not the cause, and this was
@@ -1090,10 +1108,55 @@ Older changes (versions 1.1.0 - 1.3.10) have been moved to [CHANGELOG_OLD.md](CH
 ## Installation
 As the adapter is not (yet) listed in the official ioBroker repository, install it through the Admin UI rather than a direct npm command:
 1. In ioBroker Admin, go to **Adapters** and click the **"+" (custom install from URL)** icon in the top right
-1. Paste `https://github.com/zloe/ioBroker.idm-multitalent_002` (or, for a specific released version, `iobroker.idm-multitalent_002@x.y.z`) into the field and confirm
+1. Paste `https://github.com/zloe/ioBroker.idm-multitalent` (or, for a specific released version, `iobroker.idm-multitalent@x.y.z`) into the field and confirm
 1. Once installed, add an instance and, in its configuration, enter the IP address and TCP port of
    your Ethernet-to-RS422 converter (see [Hardware setup](#hardware-setup) above if you haven't
    wired that up yet)
+
+## Renaming / migration from idm-multitalent_002
+
+As of v3.0.0 this adapter has been renamed from `idm-multitalent_002` (npm package
+`iobroker.idm-multitalent_002`) to `idm-multitalent` (npm package `iobroker.idm-multitalent`), as
+part of preparing it for submission to the official ioBroker adapter repository (that repository's
+checker rejects adapter names containing an underscore for new submissions).
+
+**This is not an automatic update.** To ioBroker, the renamed adapter is a brand-new adapter with
+no relationship to the old one - an existing `idm-multitalent_002.0` instance keeps running exactly
+as before (the old npm package stays installable, just unmaintained going forward), but moving to
+the new one takes a few manual steps:
+
+1. **Install the new adapter** (`idm-multitalent`) alongside the old one, following
+   [Installation](#installation) above.
+2. **Recreate your instance's settings** - there are only a handful of fields to copy over from the
+   old instance's configuration tab: the TCP IP address and port of your Ethernet-to-RS422
+   converter, the poll/reconnect interval, the custom data blocks directory (if you use one), and
+   the "Send anonymous usage info to Sentry" opt-in.
+3. **Update anything that references the old object IDs** - VIS views/widgets, scripts, and other
+   adapters' configs that point at `idm-multitalent_002.0.*` states need to be repointed at
+   `idm-multitalent.0.*` (the states themselves are otherwise unchanged - same structure, same
+   names, just under the new instance).
+4. **Carry over your logged history, if you want an unbroken graph** - optional, and only matters
+   if you have a history/sql/influxdb instance logging this adapter's states. Two ways to do it,
+   from simplest to most involved:
+   - **Alias-ID (recommended for most people):** in your history adapter's own per-state logging
+     settings for each *new* (`idm-multitalent.0.*`) state, set its **Alias ID** to the
+     corresponding *old* (`idm-multitalent_002.0.*`) state's ID. New readings then keep landing in
+     the same, unbroken time series as before - nothing to convert, fully reversible. Make sure
+     logging is enabled on the new state only, not on both old and new at the same time, or you'll
+     get duplicate/overlapping entries.
+   - **Direct database move (sql adapter, advanced, optional):** instead of the alias indirection,
+     you can physically re-point the historized rows from the old datapoint id to the new one in
+     the sql adapter's own database. Outline (back up your database first!): look up both
+     datapoints' numeric ids in the sql adapter's `datapoints` table, reconcile any rows where both
+     old and new were briefly logged in parallel, then `UPDATE ts_number SET id = <new_id> WHERE id
+     = <old_id>` (and the equivalent for `ts_string`/`ts_bool` if those types were logged) to move
+     the rows in one step, and finally remove the now-empty old `datapoints` row. The exact SQL
+     varies a little by backend (SQLite/MySQL/Postgres/MSSQL); ask in the
+     [ioBroker forum thread](https://forum.iobroker.net/topic/54253/test-adapter-idm-multitalent_002)
+     if you get stuck. This only applies to the "sql" adapter - influxdb/history users should use
+     the Alias-ID approach above instead.
+5. **Remove the old instance (and, once you're confident everything moved over, the old adapter)**
+   once you've confirmed the new one is working.
 
 ## Developer manual
 The serial protocol itself was reverse-engineered (RS422 sniffing, no official iDM documentation exists) mainly by user "makki" in the [KNX-User-Forum "idm Wärmepumpe" thread](https://knx-user-forum.de/forum/%C3%B6ffentlicher-bereich/knx-eib-forum/1251-idm-w%C3%A4rmepumpe) and refined further here; see also the [ioBroker adapter thread](https://forum.iobroker.net/topic/54253/test-adapter-idm-multitalent_002). Neither source documents official min/max limits for the writable values (see below) - they only cover which register a value lives in and how it is encoded.

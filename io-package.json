@@ -1,7 +1,7 @@
 {
     "common": {
-        "name": "idm-multitalent_002",
-        "version": "2.4.49",
+        "name": "idm-multitalent",
+        "version": "3.0.0",
         "news": {
             "2.4.45": {
                 "en": "Fixed: the new \"Send anonymous usage info to Sentry\" checkbox (added in 2.4.44) couldn't actually be ticked in some setups - clicking directly on its icon did nothing. Root cause: ioBroker admin's own left-edge swipe-to-open-drawer detection area overlapped the checkbox, silently swallowing the click before it reached this page (confirmed live - clicking the label text instead of the icon worked fine, which was the giveaway). Fixed by giving the checkbox a bit of left padding so its icon sits clear of that zone. No change to what the setting does or sends - still off by default.",
@@ -133,19 +133,6 @@
                 "zh-cn": "根据实际使用反馈,对“字节查找器”(2.4.28/2.4.29)做了两处可用性修复:现在可以随时编辑某个条目的区块范围(而不仅是在首次扫描之前),因此一旦差异表显示出几个可疑区块,缩小范围就不再需要新建条目;并且“Scan”按钮在标签文本框中出现新内容(非空,且与上一次采集不同)之前保持禁用,避免因标签过时或为空而产生一次在报告中与上一次无法区分的采集。",
                 "uk": "Два виправлення зручності використання \"Пошуку байтів\" (2.4.28/2.4.29) за підсумками реального використання: діапазон блоків елемента тепер можна змінювати в будь-який момент (не лише до першого сканування), тож звуження до кількох підозрілих блоків, щойно вони з'являються в таблиці відмінностей, більше не потребує створення нового елемента; а кнопка \"Scan\" заблокована, доки поле мітки не міститиме щось нове (не порожнє, відмінне від попереднього знімка) - це не дає отримати знімок із застарілою чи порожньою міткою, який у звіті неможливо відрізнити від попереднього."
             },
-            "2.4.30": {
-                "en": "Fixed the admin UI's tab bar: adding the \"Byte finder\" tab in 2.4.28 made it five tabs without adjusting their Materialize grid column widths, which still summed to 15 instead of 12 - the last tab (\"EXPERT MODE: write test\") silently fell outside the visible/clickable area instead of wrapping, so it was unreachable from 2.4.28 onward. Rebalanced the column widths back to summing to 12; all five tabs are reachable again.",
-                "de": "Tab-Leiste im Admin-UI repariert: durch den neuen \"Byte finder\"-Tab in 2.4.28 gab es fünf Tabs, ohne dass deren Materialize-Rasterspalten angepasst wurden - die Summe lag bei 15 statt 12. Der letzte Tab (\"EXPERT MODE: write test\") fiel dadurch stillschweigend aus dem sichtbaren/klickbaren Bereich, war also seit 2.4.28 nicht mehr erreichbar. Die Spaltenbreiten wurden wieder auf eine Summe von 12 zurückgestellt; alle fünf Tabs sind nun wieder erreichbar.",
-                "ru": "Исправлена панель вкладок в админ-интерфейсе: из-за новой вкладки \"Поиск байтов\" в версии 2.4.28 появилось пять вкладок, но ширина их колонок Materialize не была скорректирована - сумма составляла 15 вместо 12. Последняя вкладка (\"EXPERT MODE: write test\") незаметно выпадала за пределы видимой/кликабельной области, то есть была недоступна начиная с 2.4.28. Ширина колонок возвращена к сумме 12; все пять вкладок снова доступны.",
-                "pt": "Corrigida a barra de separadores da interface de administração: a adição do separador \"Localizador de bytes\" na 2.4.28 criou cinco separadores sem ajustar a largura das suas colunas Materialize - a soma ficou em 15 em vez de 12. O último separador (\"EXPERT MODE: write test\") caía silenciosamente fora da área visível/clicável, ficando inacessível desde a 2.4.28. As larguras das colunas foram reequilibradas para voltar a somar 12; todos os cinco separadores voltam a estar acessíveis.",
-                "nl": "Tabbladbalk in de admin-UI gerepareerd: door het nieuwe tabblad \"Byte-zoeker\" in 2.4.28 ontstonden vijf tabbladen zonder dat hun Materialize-rasterkolombreedtes werden aangepast - de som kwam op 15 in plaats van 12. Het laatste tabblad (\"EXPERT MODE: write test\") viel daardoor onopgemerkt buiten het zichtbare/klikbare gebied en was dus sinds 2.4.28 niet meer bereikbaar. De kolombreedtes zijn weer teruggebracht naar een som van 12; alle vijf tabbladen zijn weer bereikbaar.",
-                "fr": "Correction de la barre d'onglets de l'interface d'administration : l'ajout de l'onglet \"Recherche d'octet\" dans la 2.4.28 a créé cinq onglets sans ajuster la largeur de leurs colonnes Materialize - la somme était de 15 au lieu de 12. Le dernier onglet (\"EXPERT MODE: write test\") tombait silencieusement hors de la zone visible/cliquable, le rendant inaccessible depuis la 2.4.28. Les largeurs de colonnes ont été rééquilibrées pour revenir à une somme de 12 ; les cinq onglets sont de nouveau accessibles.",
-                "it": "Corretta la barra delle schede dell'interfaccia di amministrazione: l'aggiunta della scheda \"Ricerca byte\" nella 2.4.28 ha creato cinque schede senza adeguare la larghezza delle loro colonne Materialize - la somma era 15 invece di 12. L'ultima scheda (\"EXPERT MODE: write test\") finiva silenziosamente fuori dall'area visibile/cliccabile, risultando irraggiungibile dalla 2.4.28 in poi. Le larghezze delle colonne sono state riequilibrate fino a sommare di nuovo 12; tutte e cinque le schede sono di nuovo raggiungibili.",
-                "es": "Corregida la barra de pestañas de la interfaz de administración: añadir la pestaña \"Buscador de bytes\" en la 2.4.28 creó cinco pestañas sin ajustar el ancho de sus columnas Materialize - la suma era 15 en lugar de 12. La última pestaña (\"EXPERT MODE: write test\") quedaba silenciosamente fuera del área visible/clicable, por lo que era inaccesible desde la 2.4.28. Los anchos de columna se han reequilibrado hasta sumar de nuevo 12; las cinco pestañas vuelven a ser accesibles.",
-                "pl": "Naprawiono pasek zakładek w interfejsie administratora: dodanie zakładki \"Wyszukiwanie bajtów\" w 2.4.28 dało pięć zakładek bez dostosowania szerokości ich kolumn Materialize - suma wynosiła 15 zamiast 12. Ostatnia zakładka (\"EXPERT MODE: write test\") po cichu wypadała poza widoczny/klikalny obszar, więc od 2.4.28 była niedostępna. Szerokości kolumn przywrócono tak, by znów sumowały się do 12; wszystkie pięć zakładek jest znów dostępnych.",
-                "zh-cn": "修复了管理界面的标签栏:2.4.28 中新增“字节查找器”标签页后变成了五个标签,但未相应调整它们的 Materialize 栅格列宽——总和变成了 15 而不是 12。最后一个标签(“EXPERT MODE: write test”)因此悄无声息地落到了可见/可点击区域之外,自 2.4.28 起一直无法访问。现已将列宽重新调整为总和 12;全部五个标签页重新可以访问。",
-                "uk": "Виправлено панель вкладок в адмін-інтерфейсі: через нову вкладку \"Пошук байтів\" у 2.4.28 з'явилося п'ять вкладок без коригування ширини їхніх колонок Materialize - сума становила 15 замість 12. Остання вкладка (\"EXPERT MODE: write test\") непомітно випадала за межі видимої/клікабельної області, тобто була недоступна починаючи з 2.4.28. Ширину колонок повернуто до суми 12; усі п'ять вкладок знову доступні."
-            },
             "2.4.33": {
                 "en": "Read-verify confirmations are now persisted: once a field is confirmed/reviewed, it is written into the data blocks definition file and no longer needs to be manually re-tested after an adapter restart.",
                 "de": "Read-Verify-Bestätigungen werden jetzt persistiert: Sobald ein Feld bestätigt/überprüft ist, wird dies in die Datenblock-Definitionsdatei geschrieben und muss nach einem Adapter-Neustart nicht mehr manuell erneut getestet werden (Klaus: \"es soll persitiert werden ob ein datenpunkt in ordnung ist, damit wir nicht immer das gleiche wieder manuell nachstellen versuchen\").",
@@ -262,20 +249,33 @@
                 "pl": "Naprawiono rzeczywistą przyczynę tego, że checkbox Sentry nie reagował na kliknięcia myszą (zwiększanie lewego marginesu w 2.4.45/2.4.46/2.4.48 leczyło objaw, a nie przyczynę - potwierdzone na żywo przez przechwycenie rzeczywistych zdarzeń kliknięcia): własny js/adapter-settings.js ioBroker admin ponownie podpina do tekstu etykiety każdego checkboxa z \"class=value\" obsługę kliknięcia, która ręcznie go przełącza - ale, w przeciwieństwie do innej, pełniejszej obsługi znajdującej się gdzie indziej w tym samym pliku, zapomina stłumić natywne zachowanie przeglądarki \"kliknięcie w etykietę jest przekazywane do checkboxa\", które następnie przełącza go ponownie po raz drugi, znosząc kliknięcie. Dotyczy to wyłącznie checkboxów z class=value (stąd checkbox \"Show already confirmed fields too\" na karcie Read-check, który nie ma class=value, nigdy nie był tym dotknięty) i nigdy nie dotyczyło przełączania spacją (które wywołuje kliknięcie bezpośrednio na checkboxie, pomijając tę ścieżkę). Ponownie podpina własną, poprawną wersję tej obsługi chwilę po własnym przetwarzaniu przez admin - potwierdzone na żywo, że przywraca to normalne klikanie myszą.",
                 "zh-cn": "修复了 Sentry 复选框对鼠标点击没有反应的真正原因（2.4.45/2.4.46/2.4.48 中增加左内边距只是在处理表象，而非根本原因——已通过捕获真实的点击事件在实际环境中确认）：ioBroker 管理界面自身的 js/adapter-settings.js 会为每个带有“class=value”的复选框重新绑定一个点击处理程序，该处理程序会手动切换复选框状态——但与同一文件中另一个更完整的处理程序不同，它忘记抑制浏览器“点击标签会转发给复选框”的原生行为，导致复选框随后被第二次切换，从而把刚才的点击效果抵消掉。这只影响带 class=value 的复选框（因此“Read-check”标签页中没有 class=value 的“Show already confirmed fields too”复选框从未受影响），也从未影响空格键切换（空格键直接在复选框本身触发点击，绕过了这一路径）。该版本在管理界面自身处理完成后不久，重新绑定了我们自己正确版本的处理程序——已在实际环境中确认，鼠标点击恢复正常。",
                 "uk": "Виправлено справжню причину того, що прапорець Sentry не реагував на клацання мишею (збільшення лівого відступу в 2.4.45/2.4.46/2.4.48 лікувало симптом, а не причину - підтверджено наживо шляхом запису реальних подій клацання): власний js/adapter-settings.js ioBroker admin повторно прив'язує до тексту мітки кожного прапорця з \"class=value\" обробник кліку, який вручну перемикає його - але, на відміну від іншого, повнішого обробника десь-інде в тому ж файлі, забуває придушити рідну поведінку браузера \"клік по мітці переадресовується прапорцю\", яка потім перемикає його вдруге, скасовуючи клік. Це стосується лише прапорців з class=value (тому прапорець \"Show already confirmed fields too\" на вкладці Read-check, який не має class=value, ніколи цим не був зачеплений) і ніколи не стосувалося перемикання пробілом (яке запускає клік прямо на прапорці, оминаючи цей шлях). Повторно прив'язує власну, правильну версію цього обробника невдовзі після власної обробки admin - підтверджено наживо, що це відновлює звичайне клацання мишею."
+            },
+            "3.0.0": {
+                "en": "IMPORTANT: this is the last release under the name \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Starting with this version the adapter is being renamed to \"idm-multitalent\" (npm package \"iobroker.idm-multitalent\") ahead of submission to the official ioBroker adapter repository - existing instances do NOT migrate automatically, see the README \"Renaming / migration\" section for exact steps (moving your settings and, optionally, your logged history). Also: switched the admin UI from the deprecated \"common.materialize\" flag to the current \"common.adminUI.config\" property (no visible change, same Materialize-based UI).",
+                "de": "WICHTIG: Dies ist das letzte Release unter dem Namen \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Ab dieser Version wird der Adapter in \"idm-multitalent\" (npm-Paket \"iobroker.idm-multitalent\") umbenannt, als Vorbereitung auf die Einreichung im offiziellen ioBroker-Adapter-Repository - bestehende Instanzen migrieren NICHT automatisch, die genauen Schritte (Einstellungen übernehmen, optional geloggte Historie mitnehmen) stehen im README-Abschnitt \"Renaming / migration\". Außerdem: Admin-UI von der veralteten \"common.materialize\"-Flag auf die aktuelle \"common.adminUI.config\"-Property umgestellt (keine sichtbare Änderung, weiterhin dieselbe Materialize-Oberfläche).",
+                "ru": "ВАЖНО: это последний релиз под именем \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Начиная с этой версии адаптер переименовывается в \"idm-multitalent\" (пакет npm \"iobroker.idm-multitalent\") перед подачей в официальный репозиторий адаптеров ioBroker - существующие экземпляры НЕ мигрируют автоматически, точные шаги см. в разделе README \"Renaming / migration\". Также: админ-интерфейс переведён с устаревшего флага \"common.materialize\" на актуальное свойство \"common.adminUI.config\" (видимых изменений нет, тот же интерфейс на Materialize).",
+                "pt": "IMPORTANTE: esta é a última versão sob o nome \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". A partir desta versão o adaptador está sendo renomeado para \"idm-multitalent\" (pacote npm \"iobroker.idm-multitalent\") antes do envio ao repositório oficial de adaptadores ioBroker - instâncias existentes NÃO migram automaticamente, veja os passos exatos na seção \"Renaming / migration\" do README. Além disso: UI de administração trocada da flag obsoleta \"common.materialize\" para a propriedade atual \"common.adminUI.config\" (sem mudança visível, mesma interface Materialize).",
+                "nl": "BELANGRIJK: dit is de laatste release onder de naam \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Vanaf deze versie wordt de adapter hernoemd naar \"idm-multitalent\" (npm-pakket \"iobroker.idm-multitalent\"), ter voorbereiding op indiening bij de officiële ioBroker-adapterrepository - bestaande instanties migreren NIET automatisch, de exacte stappen staan in het README-gedeelte \"Renaming / migration\". Ook: admin-UI omgezet van de verouderde \"common.materialize\"-vlag naar de huidige \"common.adminUI.config\"-eigenschap (geen zichtbare wijziging, nog steeds dezelfde Materialize-UI).",
+                "fr": "IMPORTANT : ceci est la dernière version sous le nom \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". À partir de cette version, l'adaptateur est renommé en \"idm-multitalent\" (paquet npm \"iobroker.idm-multitalent\") avant la soumission au dépôt officiel des adaptateurs ioBroker - les instances existantes ne migrent PAS automatiquement, voir la section \"Renaming / migration\" du README pour la marche à suivre exacte. Par ailleurs : interface d'administration passée du drapeau obsolète \"common.materialize\" à la propriété actuelle \"common.adminUI.config\" (aucun changement visible, même interface Materialize).",
+                "it": "IMPORTANTE: questa è l'ultima versione con il nome \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". A partire da questa versione l'adattatore viene rinominato in \"idm-multitalent\" (pacchetto npm \"iobroker.idm-multitalent\") in vista dell'invio al repository ufficiale degli adattatori ioBroker - le istanze esistenti NON migrano automaticamente, per i passaggi esatti vedere la sezione README \"Renaming / migration\". Inoltre: interfaccia di amministrazione passata dal flag deprecato \"common.materialize\" alla proprietà attuale \"common.adminUI.config\" (nessuna modifica visibile, stessa interfaccia Materialize).",
+                "es": "IMPORTANTE: esta es la última versión con el nombre \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". A partir de esta versión el adaptador se renombra a \"idm-multitalent\" (paquete npm \"iobroker.idm-multitalent\") antes de enviarlo al repositorio oficial de adaptadores de ioBroker - las instancias existentes NO migran automáticamente, vea los pasos exactos en la sección \"Renaming / migration\" del README. Además: la interfaz de administración pasó de la bandera obsoleta \"common.materialize\" a la propiedad actual \"common.adminUI.config\" (sin cambios visibles, misma interfaz Materialize).",
+                "pl": "WAŻNE: to ostatnie wydanie pod nazwą \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Począwszy od tej wersji adapter jest zmieniany na nazwę \"idm-multitalent\" (pakiet npm \"iobroker.idm-multitalent\") przed zgłoszeniem do oficjalnego repozytorium adapterów ioBroker - istniejące instancje NIE migrują automatycznie, dokładne kroki znajdują się w sekcji README \"Renaming / migration\". Ponadto: interfejs administracyjny przełączono z przestarzałej flagi \"common.materialize\" na aktualną właściwość \"common.adminUI.config\" (brak widocznych zmian, ten sam interfejs Materialize).",
+                "zh-cn": "重要提示：这是使用 \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\" 名称的最后一个版本。从此版本开始，适配器将重命名为 \"idm-multitalent\"（npm 包 \"iobroker.idm-multitalent\"），以便提交到 ioBroker 官方适配器仓库 - 现有实例不会自动迁移，具体迁移步骤（转移设置、可选地迁移历史记录）见 README 中 \"Renaming / migration\" 一节。另外：管理界面已从已弃用的 \"common.materialize\" 标志切换为当前的 \"common.adminUI.config\" 属性（无可见变化，仍是同一个 Materialize 界面）。",
+                "uk": "ВАЖЛИВО: це останній реліз під назвою \"idm-multitalent_002\" / \"iobroker.idm-multitalent_002\". Починаючи з цієї версії адаптер перейменовується на \"idm-multitalent\" (пакет npm \"iobroker.idm-multitalent\") перед поданням до офіційного репозиторію адаптерів ioBroker - наявні екземпляри НЕ мігрують автоматично, точні кроки описані в розділі README \"Renaming / migration\". Також: адмін-інтерфейс переведено із застарілого прапорця \"common.materialize\" на актуальну властивість \"common.adminUI.config\" (без видимих змін, той самий інтерфейс на Materialize)."
             }
         },
         "titleLang": {
-            "en": "iDM multitalent.002",
-            "de": "iDM multitalent.002",
-            "ru": "iDM multitalent.002",
-            "pt": "iDM multitalent.002",
-            "nl": "iDM multitalent.002",
-            "fr": "iDM multitalent.002",
-            "it": "iDM multitalent.002",
-            "es": "iDM multitalent.002",
-            "pl": "iDM multitalent.002",
-            "zh-cn": "iDM multitalent.002",
-            "uk": "iDM multitalent.002"
+            "en": "iDM Multitalent.002",
+            "de": "iDM Multitalent.002",
+            "ru": "iDM Multitalent.002",
+            "pt": "iDM Multitalent.002",
+            "nl": "iDM Multitalent.002",
+            "fr": "iDM Multitalent.002",
+            "it": "iDM Multitalent.002",
+            "es": "iDM Multitalent.002",
+            "pl": "iDM Multitalent.002",
+            "zh-cn": "iDM Multitalent.002",
+            "uk": "iDM Multitalent.002"
         },
         "desc": {
             "en": "Read and write values of a iDM heatpump with multitalent.002 control.",
@@ -300,17 +300,16 @@
             "multitalent"
         ],
         "platform": "Javascript/Node.js",
-        "icon": "idm-multitalent_002.png",
+        "icon": "idm-multitalent.png",
         "enabled": true,
-        "extIcon": "https://raw.githubusercontent.com/zloe/ioBroker.idm-multitalent_002/main/admin/idm-multitalent_002.png",
-        "readme": "https://github.com/zloe/ioBroker.idm-multitalent_002/blob/main/README.md",
+        "extIcon": "https://raw.githubusercontent.com/zloe/ioBroker.idm-multitalent/main/admin/idm-multitalent.png",
+        "readme": "https://github.com/zloe/ioBroker.idm-multitalent/blob/main/README.md",
         "loglevel": "info",
         "mode": "daemon",
         "type": "climate-control",
         "compact": true,
         "connectionType": "local",
         "dataSource": "poll",
-        "materialize": true,
         "messagebox": true,
         "supportedMessages": {
             "health": true
@@ -334,6 +333,9 @@
         "licenseInformation": {
             "type": "free",
             "license": "MIT"
+        },
+        "adminUI": {
+            "config": "materialize"
         }
     },
     "native": {

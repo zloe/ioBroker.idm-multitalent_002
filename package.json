@@ -1,12 +1,12 @@
 {
-    "name": "iobroker.idm-multitalent_002",
-    "version": "2.4.49",
+    "name": "iobroker.idm-multitalent",
+    "version": "3.0.0",
     "description": "Read and write values of a iDM heatpump with multitalent.002 control.",
     "author": {
         "name": "zloe",
         "email": "klaus@zloebl.net"
     },
-    "homepage": "https://github.com/zloe/ioBroker.idm-multitalent_002",
+    "homepage": "https://github.com/zloe/ioBroker.idm-multitalent",
     "license": "MIT",
     "keywords": [
         "ioBroker",
@@ -17,7 +17,7 @@
     ],
     "repository": {
         "type": "git",
-        "url": "https://github.com/zloe/ioBroker.idm-multitalent_002"
+        "url": "https://github.com/zloe/ioBroker.idm-multitalent"
     },
     "engines": {
         "node": ">=22"
@@ -66,7 +66,7 @@
         "release": "release-script"
     },
     "bugs": {
-        "url": "https://github.com/zloe/ioBroker.idm-multitalent_002/issues"
+        "url": "https://github.com/zloe/ioBroker.idm-multitalent/issues"
     },
     "readmeFilename": "README.md"
 }

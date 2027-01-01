@@ -129,7 +129,7 @@
             }).join('\n');
             var okCount = results.filter(function (r) { return r.outcome === 'ok'; }).length;
             return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
-                '<title>idm-multitalent_002 data block scan</title>\n' +
+                '<title>idm-multitalent data block scan</title>\n' +
                 '<style>\n' +
                 'body { font-family: sans-serif; margin: 2em; }\n' +
                 'table { border-collapse: collapse; width: 100%; }\n' +
@@ -140,7 +140,7 @@
                 'tr.outcome-rejected { background: #f5f5f5; color: #888; }\n' +
                 'tr.outcome-timeout, tr.outcome-error { background: #ffecec; }\n' +
                 '</style>\n</head>\n<body>\n' +
-                '<h1>idm-multitalent_002 data block scan</h1>\n' +
+                '<h1>idm-multitalent data block scan</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
                 'Blocks scanned: <b>' + escapeHtml(fromBlock) + '</b> &ndash; <b>' + escapeHtml(toBlock) + '</b> (' + results.length + ' total, ' + okCount + ' answered)<br>\n' +
                 'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
@@ -299,7 +299,7 @@
                 return r.outcome === 'error' || r.tests.some(function (t) { return t.outcome !== 'confirmed' && t.outcome !== 'no-effect'; });
             }).length;
             return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
-                '<title>idm-multitalent_002 write-learn test</title>\n' +
+                '<title>idm-multitalent write-learn test</title>\n' +
                 '<style>\n' +
                 'body { font-family: sans-serif; margin: 2em; }\n' +
                 'table { border-collapse: collapse; width: 100%; }\n' +
@@ -309,7 +309,7 @@
                 'tr.outcome-collision, tr.outcome-unknown-collision, tr.outcome-restore-mismatch, tr.outcome-error { background: #ffecec; }\n' +
                 'ul.writeLearnChangesList { margin: 0.3em 0; padding-left: 1.2em; }\n' +
                 '</style>\n</head>\n<body>\n' +
-                '<h1>idm-multitalent_002 write-learn test</h1>\n' +
+                '<h1>idm-multitalent write-learn test</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
                 'Preset: <b>' + escapeHtml(presetLabel || '') + '</b><br>\n' +
                 'Fields tested: ' + report.length + ', needing attention: ' + needAttention + '<br>\n' +
@@ -535,7 +535,7 @@
                 needAttention + ' ' + _('need attention. Downloading report...'));
             var presetLabel = $('#writeLearnPreset option:selected').text();
             var html = buildWriteLearnReportHtml(version, presetLabel, report);
-            var filename = 'idm-multitalent_002-write-learn-' + (version || 'unknown') + '-' + Date.now() + '.html';
+            var filename = 'idm-multitalent-write-learn-' + (version || 'unknown') + '-' + Date.now() + '.html';
             downloadTextFile(filename, html);
         }
 
@@ -928,7 +928,7 @@
             var pending = fields.filter(function (f) { return f.status === 'pending'; });
             var investigate = fields.filter(function (f) { return f.status === 'investigate'; });
             return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
-                '<title>idm-multitalent_002 read-verify</title>\n' +
+                '<title>idm-multitalent read-verify</title>\n' +
                 '<style>\n' +
                 'body { font-family: sans-serif; margin: 2em; }\n' +
                 'table { border-collapse: collapse; width: 100%; margin-bottom: 2em; }\n' +
@@ -937,7 +937,7 @@
                 'tr.outcome-confirmed, tr.outcome-reviewed { background: #eaffea; }\n' +
                 'tr.outcome-ignored { background: #f0f0f0; }\n' +
                 '</style>\n</head>\n<body>\n' +
-                '<h1>idm-multitalent_002 read-verify</h1>\n' +
+                '<h1>idm-multitalent read-verify</h1>\n' +
                 '<p>Firmware version: <b>' + escapeHtml(version || '(unknown)') + '</b><br>\n' +
                 'Confirmed/reviewed/ignored: ' + done.length + ', needs a look: ' + investigate.length + ', still pending: ' + pending.length + '<br>\n' +
                 'Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
@@ -956,7 +956,7 @@
 
         function downloadReadVerifyReport() {
             var html = buildReadVerifyReportHtml(readVerifyLastVersion, readVerifyFieldsCache);
-            var filename = 'idm-multitalent_002-read-verify-' + (readVerifyLastVersion || 'unknown') + '-' + Date.now() + '.html';
+            var filename = 'idm-multitalent-read-verify-' + (readVerifyLastVersion || 'unknown') + '-' + Date.now() + '.html';
             downloadTextFile(filename, html);
         }
 
@@ -1017,7 +1017,7 @@
             $status.text(_('Scan complete: ') + allResults.length + ' ' + _('blocks, ') +
                 allResults.filter(function (r) { return r.outcome === 'ok'; }).length + ' ' + _('answered. Downloading report...'));
             var html = buildScanReportHtml(version, fromBlock, toBlock, allResults);
-            var filename = 'idm-multitalent_002-block-scan-' + (version || 'unknown') + '-' + Date.now() + '.html';
+            var filename = 'idm-multitalent-block-scan-' + (version || 'unknown') + '-' + Date.now() + '.html';
             downloadTextFile(filename, html);
         }
 
@@ -1418,7 +1418,7 @@
                         '<table>\n<thead><tr>' + diffHeader + '</tr></thead>\n<tbody>\n' + diffRows + '\n</tbody>\n</table>\n');
             }).join('\n');
             return '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
-                '<title>idm-multitalent_002 byte finder</title>\n' +
+                '<title>idm-multitalent byte finder</title>\n' +
                 '<style>\n' +
                 'body { font-family: sans-serif; margin: 2em; }\n' +
                 'table { border-collapse: collapse; width: 100%; margin-bottom: 1em; }\n' +
@@ -1431,7 +1431,7 @@
                 'tr.confirmed { background: #4caf50; color: #fff; font-weight: bold; }\n' +
                 'tr.noise { background: #fff3e0; color: #b45309; text-decoration: line-through; }\n' +
                 '</style>\n</head>\n<body>\n' +
-                '<h1>idm-multitalent_002 byte finder</h1>\n' +
+                '<h1>idm-multitalent byte finder</h1>\n' +
                 '<p>Generated: ' + escapeHtml(new Date().toISOString()) + '</p>\n' +
                 (sections || '<p>No items captured in this session.</p>') + '\n' +
                 '<p>A row marked "consistent" (solid green) had at least one panel value entered more than once, and every repeat read back the exact same byte at that offset - the strongest evidence this tool can give that a byte position is a field\'s real one, independent of whatever lib/datablocks/*.json currently declares for it (or whether it declares anything there at all yet). "back to start" (light green) is weaker: only the very first and very last capture matched, with no repeat tested in between. A row marked "ruled out (inconsistent)" (struck through) looked promising - it changed, and may even have matched at the start and the end - but the same panel value read back a <em>different</em> byte on a repeat, so it cannot be this field; move on to the next candidate. Use the block/offset and the values shown to correct (or add) that field in lib/datablocks/*.json.</p>\n' +
@@ -1440,7 +1440,7 @@
 
         function downloadByteFinderReport() {
             var html = buildByteFinderReportHtml(byteFinderItems);
-            var filename = 'idm-multitalent_002-byte-finder-' + Date.now() + '.html';
+            var filename = 'idm-multitalent-byte-finder-' + Date.now() + '.html';
             downloadTextFile(filename, html);
         }
     </script>
@@ -1453,7 +1453,7 @@
 
         <div class="row">
             <div class="col s12 m4 l2">
-                <img src="idm-multitalent_002.png" class="logo">
+                <img src="idm-multitalent.png" class="logo">
             </div>
         </div>
 
