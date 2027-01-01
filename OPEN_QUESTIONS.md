@@ -189,12 +189,20 @@ new "Renaming / migration from idm-multitalent_002" section, changelog entry) - 
   GitHub URL rather than npm, since those don't get any automatic update/news notification at all
   (see the "renamed from idm-multitalent_002" discussion above) and, without pinning a tag, would
   silently land on 3.0.0 next time they reinstall from the bare repo URL.
-- **Final live repochecker run** before opening the official-repository submission PR: this
-  sandbox still can't run it live (`api.github.com` stays blocked here regardless of the rename -
-  confirmed by retrying after the rename, same `403`) - but Klaus now has a working local Node.js
-  install (installed for the npm publish above), so `npx @iobroker/repochecker
-  https://github.com/zloe/ioBroker.idm-multitalent` can simply be run directly from his own
-  machine now, or pasted into https://adapter-check.iobroker.in/ instead.
+- ~~Run the repochecker against the repo~~ - this sandbox still can't run the CLI live
+  (`api.github.com` stays blocked here regardless of the rename - confirmed by retrying after the
+  rename, same `403`), but its check modules are plain functions over a context object, so they
+  were invoked directly against a local checkout instead (same effect for everything that doesn't
+  need api.github.com/jsdelivr specifically). Findings fixed in 3.0.1 (see that commit): news
+  history trimmed to versions that exist under the new package name, `axios` moved to
+  `dependencies`, `lib/write-learn.js`'s sleep default removed (dead code once the one real call
+  site got `this.delay()`). Left as-is: Bluefox npm ownership (Klaus doing this separately) and npm
+  provenance (resolves automatically once a release actually goes through the Trusted Publisher).
+  **Still worth a real run** via https://adapter-check.iobroker.in/ or `npx @iobroker/repochecker`
+  from Klaus's own machine (now has working Node.js) before opening the submission PR - to catch
+  the handful of checks this sandbox genuinely can't do at all: `M8000_Github`'s checks
+  (stars/discussions/Actions-run history) and a few README-specific checks that need
+  jsdelivr/api.github.com directly.
 - **Open the actual submission PR** to `ioBroker/ioBroker.repositories` once the above is green:
   fork that repo, add an entry for `idm-multitalent` to `sources-dist.json` (point it at the
   GitHub repo, adapter type `climate-control`, icon, etc. - the repochecker run above will flag
