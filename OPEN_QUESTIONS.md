@@ -100,10 +100,102 @@ Still open:
      strengthen the idea that all three were relocated/reassigned together for a reason, not by
      chance.
 
-Next step: waiting on Klaus for the real `MaximaleSpreizung` min/max (whenever he gets to reading it
-off the panel), and for any of the function-54 leads above.
+**New lead (2027-01-01, from Klaus' own panel readout - see "Panel-Ablesung 1.1.2027" under Source
+documents below):**
+
+- **Function 54 / `Waermepumpe.VorverlegeZeit` - likely read-side match found.** The panel's real,
+  current "Vorverlegezeit" value is **30 min** (Fachmann-Ebene Wärmepumpe, Seite 3) - and that is
+  *exactly* the stable real value (30) that the old, now-unidentified block-06 field
+  (`ueberHoehung_unconfirmed`, demoted in 2.4.39 once it turned out not to be `Überhöhung`) has
+  always read. This is the same pattern that solved function 41/`MaximaleSpreizung`: a write-side
+  function id with no confirmed read position, plus a stable-but-unexplained block value that
+  turns out to be its counterpart. **Not yet confirmed** - the coincidence is compelling (and 30
+  min is a far more plausible "Vorverlegezeit" than a stable-but-arbitrary accumulator reading), but
+  nobody has yet checked whether writing function 54 actually moves *this specific block-06 field's
+  own read-back* (as opposed to just glancing at the physical panel, which is what the 2026-12-28
+  test checked). **Next step**: have Klaus write a distinct, memorable test value to
+  `Waermepumpe.VorverlegeZeit` again and check two things afterwards, not just the panel: (1) does
+  the block-06 field's own ioBroker state change to match, and (2) does the physical panel's
+  "Vorverlegezeit" field change too (30 min is a very checkable, human-meaningful value, unlike
+  `Betriebsstundenausgleich` would be). If both move together, this is resolved the same way
+  function 41 was - merge block-06's read position into the `VorverlegeZeit`/function-54 entry.
+- **Überhöhung's real current value is now known: 2 K** (same panel page, right under
+  Vorverlegezeit) - still not located in any data block (the block-06 position turned out to be
+  something else, per above), but now there's a concrete value to match against in a future
+  byte-finder scan, instead of searching blind.
+- **`MaximaleSpreizung`'s real current value is 10 K** (Fachmann-Ebene Wärmepumpe, Seite 1) -
+  confirms Klaus did revert his 2026-12-28 test value (3 K) back successfully. The panel screen
+  only shows the live value, not an editable range, so the real `min`/`max` is **still open** -
+  would need Klaus to actually enter edit mode on that field and see what range the panel itself
+  enforces, which this readout didn't capture.
+
+Next step: the function-54 write-test-plus-read-back described above is now the single most
+promising lead; waiting on Klaus for that, and separately for the real `MaximaleSpreizung` min/max
+(entering edit mode on the panel, not just reading the current value).
 
 ## Source documents
+
+### Panel-Ablesung 1.1.2027 (Klaus, Fotos vom Bedienteil, 21:17-21:24)
+
+Volle Anlagedaten/Einstellungen von Klaus' eigenem S_H726100 (Programmversion "TERRA 13 06 01"),
+festgehalten als Referenz für künftige Datenblock-Identifikation - nicht alles davon ist bereits
+mit einem `lib/datablocks`-Feld verknüpft, aber die konkreten Werte helfen beim Abgleich, sobald ein
+Feld per Byte-Finder gefunden wird.
+
+**Anlagedaten:** Inbetriebnahme 23.12.2004; hydraulisches Schema "Hygienik mit
+Schichttrennplatte, Anlage ohne Zusatzspeicher"; Kältemittel R 407 C; WP-Typ Direktverdampfung
+(TERRA D-HGL), HGL-Ventil eingebaut.
+
+**Hauptmenü (Momentaufnahme 21:53):** HK A 21,0 °C (Raumfühler), HK B 0,0 °C (kein Raumfühler),
+Außen 3 °C, Speicher (Fühler 6) 44 °C, Wärmepumpe aus, VL/RL 29/27 °C, ext. Kontakt offen.
+
+**Heizkreis A (Benutzerebene):** Dauer-Nennbetrieb; Konstanttemperatur 30 °C; Frostschutz ein;
+Kennlinie 4; Raumtemperatur Tag/Nacht 21 °C/18 °C; Vorlauf Soll/Ist (Momentaufnahme) 27 °C/21 °C;
+Raumeinfluss ein, Anteil 100 %.
+
+**Allgemeine Einstellungen:** Sommer-Winter-Umschaltung 18 °C; Wärmepumpe freigegeben; Laufzeit
+Zirkulation 1 min; automatische WP-Zuschaltung nach 15 min; davon betroffen HK A ja, HK B/C/D nein.
+
+**Fachmann-Ebene Wärmepumpe:**
+- Seite 1: Schaltdifferenz 4 K; Maximaltemperatur 57 °C; max. Spreizung VL/RL **10 K** (siehe oben -
+  bestätigt `MaximaleSpreizung`/Funktion 41, Revert nach dem 2026-12-28-Test erfolgreich); minimale
+  Laufzeit 10 min; minimale Stehzeit 10 min.
+- Seite 2: Sole-/Grundwasseraustrittstemperatur Warnung bei −15 °C, Alarm bei −18 °C; Kältemittel
+  R 407 C.
+- Seite 3: bei Strom-Sperrzeiten **Vorverlegezeit 30 min** (siehe oben - neuer Lead für Funktion 54),
+  **Überhöhung 2 K** (siehe oben - reale Position weiterhin unbekannt); Minimaldrehzahl
+  Heizkreispumpe 9995 von 10000 (praktisch immer volle Drehzahl); Minimaldrehzahl Ladepumpe 2800;
+  HGL ja, gewünschte Temperatur 57,0 °C.
+- → Damit ist die Vorverlegezeit fachlich erklärt: vor einer Strom-Sperrzeit wird 30 min früher mit
+  2 K Überhöhung geladen. Es sind aktuell keine Sperrzeiten definiert, sie wirkt also derzeit nicht.
+
+**Fachmann-Ebene Heizkreise:** HK A (Fußboden mit Mischer) min. VL 18 °C / max. VL 45 °C; HK B
+(Heizkörper ohne Mischer) min. VL 8 °C / max. VL 50 °C.
+
+**Raumtemperatureinfluss:** HK A vom Raumgerät, wirkt auf HK A; HK B kein Raumfühler, kein Einfluss.
+
+**Fühler-Offset (nur ganze Grad):** Offs 1-4: 0; Offs 5 (VL HK A): −1; Offs 6-9: 0; Offs 10
+(Raumgerät HK A): −2; Offs 11: 0; Offset Bediengerät: 0.
+
+**PID-Regelung:** Proportionalteil 20, Integralteil 35, Differentialteil 10, Nachstellzeit 180,
+Vorhaltezeit 30, Deviation 100, min. Drehzahl 2500, PID-out (Momentaufnahme) 8000 - vermutlich
+Drehzahlregelung einer Triac-Pumpe, welcher ist nicht beschriftet.
+
+**Fühlereingänge (Typenschild):** 1 Außentemperatur, 2 WP-Vorlauf, 3 WP-Rücklauf, 4
+Sole-/Grundwasseraustritt, 5 Vorlauf HK A, 6 Speichertemperatur, 7 Warmwasser-Zapftemperatur, 8
+HGL-Temperatur, 9 Vorlauf HK B, 10 Raumgerät HK A, 11 Raumgerät HK B, 12 externer Kontakt.
+
+**Regelungsausgänge (Typenschild):** Triac 1 Plattentauscherpumpe Hygienik, Triac 2 Ladepumpe,
+Triac 3 Pumpe HK A; Relais 1 Sole-/Grundwasserpumpe, 2 WP-Kompressor, 3 Mischer HK A auf, 4 Mischer
+HK A zu, 5 Wärmeerzeuger Stufe 2, 6 Pumpe HK B, 7 Mischer HK B auf, 8 Mischer HK B zu, 9 Kühlventil,
+10 HGL-Ventil auf, 11 HGL-Ventil zu, 12 Zirkulationspumpe, 13 Störmeldeausgang.
+
+**Aus Log-Daten abgeleitetes Schaltverhalten Pumpe HK A (24.12.2026-1.1.2027, Klaus):** steht so
+nicht im Menü, passt aber zu allen 17 beobachteten Schaltvorgängen - Pumpe aus bei Raum ≥ Nenn +
+~0,5 K (wieder ein erst bei Raum < Nenn); Frostschutz erzwingt Pumpe ein bei Außen ≤ 0 °C
+unabhängig vom Raum, diese Zwangsfreigabe endet erst bei Außen ≥ 6 °C, danach entscheidet wieder
+der Raumeinfluss - Folge: nach Ende des Frostschutzes bleibt die Pumpe aus, bis der IDM-Raumfühler
+unter die Nenn fällt (am 31.12./1.1. deshalb 21 h aus).
 
 ### makki's `idm712-datatype.txt` (KNX-User-Forum)
 
