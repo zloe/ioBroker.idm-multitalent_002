@@ -840,6 +840,14 @@ class IdmMultitalent extends utils.Adapter {
         session.writeLearnActive = true;
         let userAbortedRun = false;
         runWriteLearnTest(session, this.idm, this.idmControlVersion, items, {
+            // Use the adapter's own tracked delay rather than lib/write-learn.js's internal plain
+            // setTimeout() default, so this run's waits get cleared automatically if the adapter is
+            // stopped/unloaded mid-run instead of leaking a bare timer (flagged by the official
+            // ioBroker repository checker, [E5005]/[W5051] - lib/write-learn.js itself still falls
+            // back to plain setTimeout() when called without this option, which is intentional: it's
+            // also used directly by main.test.js/write-learn.test.js with fake adapters that don't
+            // have a real this.delay()).
+            sleep: (ms) => this.delay(ms),
             onInitialValues: (values) => {
                 this.writeLearnInitialValues = values.map((v) => ({ label: v.item.label, function: v.item.function, currentValue: v.currentValue }));
             },

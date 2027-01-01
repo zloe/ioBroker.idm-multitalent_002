@@ -285,6 +285,26 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.1 (2027-01-01)
+* (zloe) Maintenance release based on running the official ioBroker repository checker
+  (`@iobroker/repochecker`) against the renamed repo ahead of the official-repository submission
+  (this sandbox can't run it live against GitHub directly, so its own rule modules were invoked
+  by hand against a local checkout instead - same effect):
+  * `io-package.json`'s `common.news` trimmed down to versions that actually exist under the new
+    package name - the repository builder ignores entries for versions published only under the
+    old `iobroker.idm-multitalent_002` name anyway, and separately truncates at 7 entries
+    regardless of the 20-entry schema limit. The full history is unaffected in this README's own
+    changelog below.
+  * `axios` moved from `devDependencies` to `dependencies` - it's `require()`'d by `lib/tools.js`
+    (the translation helper used by `gulpfile.js`'s translate task), which ships with the
+    package; a plain `npm install` of the published package doesn't install devDependencies.
+  * `lib/write-learn.js`'s wait-between-writes now defaults to the adapter's own tracked delay
+    (`this.delay()`, passed in from `main.js`) instead of calling plain `setTimeout()` directly,
+    so a write-learn run in progress can't leave a lingering timer behind if the adapter is
+    stopped mid-run. (`lib/write-learn.js` itself still falls back to plain `setTimeout()` when no
+    `sleep` option is passed - used as-is by its own and `main.test.js`'s fake-adapter-based
+    tests, which have no real `this.delay()` to call.)
+
 ### 3.0.0 (2027-01-01)
 * (zloe) **Renamed the adapter**: `idm-multitalent_002` (npm `iobroker.idm-multitalent_002`) ->
   `idm-multitalent` (npm `iobroker.idm-multitalent`), ahead of submitting to the official ioBroker
