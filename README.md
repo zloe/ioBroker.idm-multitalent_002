@@ -1122,8 +1122,23 @@ checker rejects adapter names containing an underscore for new submissions).
 
 **This is not an automatic update.** To ioBroker, the renamed adapter is a brand-new adapter with
 no relationship to the old one - an existing `idm-multitalent_002.0` instance keeps running exactly
-as before (the old npm package stays installable, just unmaintained going forward), but moving to
-the new one takes a few manual steps:
+as before, untouched, until you act.
+
+**Staying on 2.x - installed via npm vs. via a GitHub URL behave differently:**
+- If you installed via npm, nothing changes for you at all: the old package
+  `iobroker.idm-multitalent_002` stays published on npm exactly as it is, indefinitely (marking it
+  deprecated doesn't remove anything, it only adds a warning) - `npm install
+  iobroker.idm-multitalent_002@2.4.49` (or any other 2.x version) keeps working forever.
+- If you installed via ioBroker Admin's **"Custom install from URL"** field, be careful: that
+  feature passes the URL straight to npm's GitHub-install syntax, which without a specific
+  branch/tag always fetches the repository's current default branch - and since this is the *same*
+  repository just renamed (not a separate old one), its default branch now contains 3.0.0, not 2.x.
+  In other words, simply re-pasting the (old or new) repository URL will pull **3.0.0**, not the
+  2.x line you may be expecting. **To stay on a specific 2.x release this way, pin the version's
+  git tag explicitly**: `https://github.com/zloe/ioBroker.idm-multitalent#v2.4.49` (tags are
+  preserved across the rename). Leaving off the `#v2.4.49` part is what gets you bumped to 3.0.0.
+
+Moving to the new adapter instead takes a few manual steps:
 
 1. **Install the new adapter** (`idm-multitalent`) alongside the old one, following
    [Installation](#installation) above.
