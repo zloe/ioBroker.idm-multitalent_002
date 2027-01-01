@@ -143,19 +143,146 @@ candidate source document right now.
 Growing this further is just a matter of continued day-to-day use of read-verify mode - no
 specific blocker.
 
-## Official ioBroker repository submission - still-open items
+## Official ioBroker repository submission - punch list
 
 Decided back when 2.2.2 was first prepared for submission; revisited 2026-10 and 2026-12.
+**2027-01-01: re-researched from scratch** - installed `@iobroker/repochecker` (the actual tool
+behind https://adapter-check.iobroker.in/ and the repository PR review, current npm version
+5.24.5) and read its rule source directly (network access to `api.github.com` is blocked from
+this sandbox, so it couldn't be *run* against the repo here - `raw.githubusercontent.com` and
+`codeload.github.com` work fine though, and reading the rule modules directly gave exact, current
+answers instead of going off memory/old forum posts). Two big corrections to what was assumed
+before:
+
+- **jsonConfig is NOT required.** `common.adminUI.config: "materialize"` is a fully valid,
+  non-deprecated value (`M1000_IOPackageJson.js`, the `E1029` check) - only the *old* boolean
+  `common.materialize: true` flag is deprecated (warning `W1078`, not an error) in favour of the
+  new `common.adminUI.config` property name. **The whole jsonConfig/React rewrite of
+  `admin/index_m.html` can stay deferred indefinitely** - it was never actually a submission
+  blocker, just an outdated assumption. The only real action item is a one-line io-package.json
+  change (see below).
+- **`gulpfile.js` is optional, not a blocker either** - `M5000_Code.js` only ever raises a
+  warning/suggestion about it (`W5013`/`S5031`), tied specifically to React-based jsonConfig admin
+  UIs. Since we're not doing that migration, this can also stay deferred indefinitely with zero
+  risk to submission.
+
+### Confirmed still required
 
 - **Package rename**: `idm-multitalent_002` -> `idm-multitalent-002` (hyphen instead of
-  underscore). iobroker.dev's submission checker hard-blocks the underscore (error E4021).
-  Decided September 2026, never actually carried out in `package.json`/`io-package.json` or on
-  GitHub/npm - this is the hardest blocker since it touches the package identity itself.
-- **Admin UI migration**: `admin/index_m.html` (hand-written Materialize) -> `jsonConfig`. Large,
-  deliberately deferred - not started.
-- **`gulpfile.js` -> `@iobroker/adapter-dev`**: deferred, not started.
+  underscore) is still a real, current blocker - confirmed by reading `M4000_Repository.js`
+  directly: `[E4021] Adapter name should use "-" instead of "_"` fires specifically for an adapter
+  *not yet* in the latest repository whose name contains `_` (already-accepted adapters with an
+  underscore are grandfathered in and never re-checked against this rule - it only bites new
+  submissions, which is exactly what we are). So yes, this is still the one unavoidable blocker,
+  same conclusion as before, just now confirmed against the actual current rule rather than a
+  remembered decision from September.
+- **`common.adminUI.config: "materialize"`**: add this (and drop the old `common.materialize:
+  true` boolean once it's there) - trivial, five-minute io-package.json edit, no HTML/UI changes
+  needed at all.
+- **Translations**: already more than sufficient - the checker only *requires* `en`/`de`
+  (`config.js`'s `requiredLanguages`); everything else (`ru`, `pt`, `nl`, `fr`, `it`, `es`, `pl`,
+  `uk`, `zh-cn`) is merely in the *allowed* list. Our `io-package.json` news/titleLang/desc already
+  cover all 11, `admin/words.js` covers 10 (missing `uk`) - both comfortably clear the actual bar.
+  Nothing to do here.
 - **eslint-config migration**: done (flat config, `eslint.config.mjs`, in place since before
   2.4.23).
+- **LICENSE file, `.gitignore`, `package-lock.json`, `common.tier`, `common.licenseInformation`,
+  `common.keywords`, `package.json` "files" allowlist**: all already present/correct - spot-checked
+  directly against the relevant rule modules, nothing further needed.
+- **Final live check recommended before the actual submission PR**: this sandbox can't reach
+  `api.github.com` (network policy), so the checker couldn't be run *live* against the GitHub repo
+  from here - only its rule source was read. Before opening the submission PR, run it for real
+  either via the hosted checker (paste the repo URL at https://adapter-check.iobroker.in/) or via
+  `npx @iobroker/repochecker <repo-url>` from Klaus's own machine (normal internet access, so no
+  issue there) - cheap, and it's the authoritative final word, including anything this read-through
+  missed.
+
+### The rename itself - what actually needs to change
+
+- `package.json`: `"name"` -> `iobroker.idm-multitalent-002`, `"repository.url"`/`"homepage"`/
+  `"bugs.url"` -> the renamed GitHub repo's URL.
+- `io-package.json`: `common.name` -> `idm-multitalent-002` (must match the npm package's suffix
+  exactly); `common.adminUI.config` added per above while we're in there anyway.
+- **GitHub repo**: rename (not recreate) `zloe/ioBroker.idm-multitalent_002` ->
+  `zloe/ioBroker.idm-multitalent-002` in GitHub's own repo settings - GitHub automatically
+  redirects the old URL (git clone/fetch/push, web links, issues) to the new one indefinitely, so
+  existing clones/bookmarks keep working. Far simpler and safer than creating a fresh repo and
+  losing stars/issues/history.
+- **npm**: the *new* name is a brand-new, separate npm package (npm has no rename primitive) -
+  first publish under `iobroker.idm-multitalent-002` happens as part of the next release. The
+  *old* package (`iobroker.idm-multitalent_002`, currently at 2.4.49, confirmed still live on npm)
+  should get `npm deprecate iobroker.idm-multitalent_002 "renamed to iobroker.idm-multitalent-002 -
+  see its README for migration instructions"` once the new one is out, so anyone who later runs
+  `npm install iobroker.idm-multitalent_002` gets a clear warning instead of silently installing a
+  dead end. The deprecation message is the one lever we have to reach installs that don't go
+  through our own announcement email.
+- **Existing instances do NOT follow the rename automatically** - to ioBroker, this is simply a
+  brand-new adapter with no relationship to the old one. Every existing user has to install the
+  new adapter fresh and manually recreate their instance's config (TCP IP/port, poll/reconnect
+  interval, custom data blocks dir, the Sentry opt-in) - same few fields as today's settings tab,
+  so not a big ask - then remove the old instance. Object IDs change too: anything that referenced
+  `idm-multitalent_002.0.*` (VIS bindings, scripts, other adapters' configs) needs updating to
+  `idm-multitalent-002.0.*`. This is the actual user-facing cost of the rename, and exactly why
+  Klaus wants an offered migration path rather than just a README note.
+
+### Version number for the rename release: 2.5.0 vs 3.0.0 - Klaus to decide
+
+Both are defensible:
+- **3.0.0** signals "breaking change" most clearly in SemVer terms - and a rename that forces every
+  user to manually reinstall and migrate genuinely is a breaking change for them, even though no
+  adapter *logic* changed. Continuing the existing version count (rather than resetting to 1.0.0
+  under the new npm package) keeps the "this is the same project, just renamed" story intact for
+  anyone comparing changelogs.
+- **2.5.0** undersells the disruption a little, but is also a reasonable choice if the rename is
+  framed as "administrative" rather than a functional break - nothing about how the adapter
+  *works* changes, only its name/identity.
+
+Recommendation if Klaus wants one: 3.0.0 - the version number is one of the clearest signals
+available to existing users (and to the changelog/news entry) that this particular update needs
+their attention and manual action, unlike every ordinary patch release so far.
+
+### Offering a migration path (Klaus: "eine migration samt sql history kann man mitanbieten")
+
+Three layers, roughly in order of how much we can actually automate for users ourselves:
+
+1. **Object/instance config migration - nothing to build, just document.** The settings tab has
+   exactly six fields (TCP IP/port, poll/reconnect interval, custom data blocks dir, Sentry
+   opt-in) - a short "how to move to the renamed adapter" README/migration-doc section listing
+   them side by side is probably all that's needed; there's no real tooling gap here.
+2. **History - the safe, universal default: ioBroker's own Alias-ID feature.** Works the same way
+   regardless of which history adapter a user has (sql, influxdb, or history) - point the *new*
+   adapter's states at the *old* ones via a `history`-instance "Alias ID" setting (not a plain
+   Alias object's `common.alias.id`, but each history instance's own per-state Alias-ID option),
+   so new readings keep landing in the same, unbroken time series under the old ID. Confirmed via
+   forum precedent
+   ([History (sql) zu neuem Datenpunkt "verschieben"](https://forum.iobroker.net/topic/62043/gel%C3%B6st-history-sql-zu-neuem-datenpunkt-verschieben))
+   - the one gotcha mentioned there: logging must stay enabled on the *old* (alias-target) id only,
+     not on both old and new simultaneously, or the history adapter logs duplicate/overlapping
+     entries. Reversible, no database access needed, safest option to write up as the main
+     recommended path for most users.
+3. **SQL adapter - optional, more "permanent" alternative for technically confident users: a raw
+   database rename**, physically re-pointing history rows from the old to the new id instead of
+   going through the alias indirection forever. Community-documented recipe
+   ([Umzug Daten SQL von altem auf neuen Datenpunkt](https://forum.iobroker.net/topic/26380/umzug-daten-sql-von-altem-auf-neuen-datenpunkt),
+   post #3): back up the database first; look up both ids' numeric keys in the SQL adapter's own
+   `datapoints` table; reconcile any overlapping timestamps if both were briefly logged in
+   parallel; `UPDATE ts_number SET id = <new_id> WHERE id = <old_id>` (and the equivalent for
+   `ts_string`/`ts_bool` if those types were used) to move the rows in one step; delete the
+   now-empty old `datapoints` row; verify with `COUNT(*)`/`SELECT`. Exact SQL dialect varies by the
+   sql adapter's backend (sqlite/MySQL/Postgres/MSSQL) - would need adapting per backend if we
+   write this up as a ready-to-run script rather than a documented recipe. Only relevant to users
+   on the "sql" adapter specifically (not influxdb/history), and we don't currently know whether
+   any of Klaus's users use it - **ask Klaus**.
+4. **`ioBroker.objectmigrator`** (found during this research, looked promising at first glance -
+   bulk-copies object settings *and* history via alias linking + the history adapter's own
+   read/write API, with a dry-run "Check" mode and a rollback log) - **not usable**: its own README
+   states it is still in development, explicitly "not for production use yet", and isn't in the
+   ioBroker repository (install from its `dev` branch only). Worth knowing it exists and keeping an
+   eye on for a future, more mature release, but not something to point users at now.
+
+**Still need Klaus's input on**: which history adapter(s) his actual users run (sql specifically,
+or only influxdb/history, or an unknown mix) - decides whether the raw-SQL recipe is worth writing
+up at all, versus just documenting the universal Alias-ID approach and calling it done.
 
 ## Other loose ends (status not confirmed by Klaus as of 2026-12-25)
 
