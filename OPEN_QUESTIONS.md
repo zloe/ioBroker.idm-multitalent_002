@@ -158,23 +158,50 @@ strings renamed, `package-lock.json` regenerated, README updated (badges, instal
 new "Renaming / migration from idm-multitalent_002" section, changelog entry) - full test suite
 (426 unit + 47 package-consistency tests) and eslint both pass clean after the rename.
 
-**Still to do, and all of it needs Klaus's own credentials/access (can't be done from this
-sandbox):**
-- **Rename the GitHub repo itself**: `zloe/ioBroker.idm-multitalent_002` ->
-  `zloe/ioBroker.idm-multitalent` (repo Settings -> rename - GitHub redirects the old URL
-  automatically, no need to create a new repo).
-- **Publish the new npm package**: first `npm publish` of `iobroker.idm-multitalent` happens as
-  part of applying this release (normal `apply-release.ps1` flow - npm publishing itself runs via
-  the `test-and-release.yml` CI workflow on the `vX.Y.Z` tag push, same as every release so far,
-  just now under the new package name).
-- **Deprecate the old npm package** once the new one is live:
+**2027-01-01, later the same day - done:**
+- ~~Rename the GitHub repo~~ - done, `zloe/ioBroker.idm-multitalent` confirmed live (old URL
+  redirects automatically, verified via `raw.githubusercontent.com` from this sandbox).
+- ~~Publish the new npm package~~ - done, but **not via the automated CI path**: the
+  `test-and-release.yml` deploy job is wired for npm's Trusted Publisher (OIDC), which can only be
+  configured against an *existing* npm package - since this was the very first publish of
+  `iobroker.idm-multitalent`, CI's publish step failed with `ENEEDAUTH` (no classic token
+  configured, nothing to authorize over OIDC yet for a package that doesn't exist). Fixed by
+  installing Node.js on Klaus's machine (wasn't there before - all npm/test work had only ever run
+  in CI until now) and running `npm login && npm publish` manually, once. Confirmed live on the
+  npm registry: `iobroker.idm-multitalent@3.0.0`, `dist-tags.latest` = `3.0.0`.
+- ~~Install/migrate Klaus's own instance~~ - done, installed via Admin's "From NPM" tab using the
+  bare adapter name `idm-multitalent` (the field wants the plain `common.name`-style name, not the
+  full npm spec with `iobroker.` prefix/`@version` - that's what "not a valid adapter name" meant
+  the first time). Old `idm-multitalent_002.0` instance was stopped (not deleted) before starting
+  the new one, to avoid two instances polling the same physical heat pump/RS422 converter at once.
+
+**Still open:**
+- **npm Trusted Publisher, so future releases auto-publish via CI again** (optional but
+  recommended - otherwise every future release needs the same manual `npm login && npm publish`):
+  on npmjs.com -> `iobroker.idm-multitalent` -> Settings -> Trusted Publisher -> add
+  `zloe/ioBroker.idm-multitalent` + workflow file `.github/workflows/test-and-release.yml` (same
+  setup the old package already had, see the comment already in that workflow file).
+- **Deprecate the old npm package**:
   `npm deprecate iobroker.idm-multitalent_002 "renamed to iobroker.idm-multitalent - see https://github.com/zloe/ioBroker.idm-multitalent for migration instructions"`
-  - needs Klaus's own npm login.
-- **Final live repochecker run** before opening the official-repository submission PR: paste the
-  (renamed) repo URL at https://adapter-check.iobroker.in/, or run `npx @iobroker/repochecker
-  <url>` from Klaus's own machine - this sandbox could only read the checker's rule source, not run
-  it live against the repo (`api.github.com` is blocked here).
-- **Open the actual submission PR** to `ioBroker/ioBroker.repositories` once the above is green.
+  - can be run from the same now-working local npm login.
+- **Announce the rename** to existing users via the ioBroker forum thread and the mailing list
+  (same one used for the Sentry opt-in announcement) - matters most for anyone who installed via
+  GitHub URL rather than npm, since those don't get any automatic update/news notification at all
+  (see the "renamed from idm-multitalent_002" discussion above) and, without pinning a tag, would
+  silently land on 3.0.0 next time they reinstall from the bare repo URL.
+- **Final live repochecker run** before opening the official-repository submission PR: this
+  sandbox still can't run it live (`api.github.com` stays blocked here regardless of the rename -
+  confirmed by retrying after the rename, same `403`) - but Klaus now has a working local Node.js
+  install (installed for the npm publish above), so `npx @iobroker/repochecker
+  https://github.com/zloe/ioBroker.idm-multitalent` can simply be run directly from his own
+  machine now, or pasted into https://adapter-check.iobroker.in/ instead.
+- **Open the actual submission PR** to `ioBroker/ioBroker.repositories` once the above is green:
+  fork that repo, add an entry for `idm-multitalent` to `sources-dist.json` (point it at the
+  GitHub repo, adapter type `climate-control`, icon, etc. - the repochecker run above will flag
+  anything missing/malformed in the entry itself too), open the PR. Their own CI re-runs the same
+  repochecker against it automatically; historically ioBroker also likes to see some real-world
+  usage/feedback before promoting an adapter from the "latest"/beta listing to "stable", so getting
+  into "latest" first is the realistic near-term goal, not "stable" immediately.
 
 Below is the research this was based on, kept for reference.
 
