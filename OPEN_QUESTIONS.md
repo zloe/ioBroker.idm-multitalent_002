@@ -175,12 +175,34 @@ new "Renaming / migration from idm-multitalent_002" section, changelog entry) - 
   the first time). Old `idm-multitalent_002.0` instance was stopped (not deleted) before starting
   the new one, to avoid two instances polling the same physical heat pump/RS422 converter at once.
 
+**2027-01-01, still later the same day - also done:**
+- ~~npm Trusted Publisher~~ - set up and **validated**: 3.0.1 published via CI through it
+  successfully (no more manual `npm login && npm publish` needed for future releases), and npm
+  provenance is now attached to the published version (the checker's `[E2008]`/`E254`-era
+  "not signed with provenance" finding is gone).
+- ~~Bluefox as npm co-owner~~ - `npm owner add bluefox iobroker.idm-multitalent` hit
+  `EOWNERMUTATE`/"already has a pending invite" at first (the invite had apparently already gone
+  out), and the live checker then confirmed it: **Bluefox accepted, now shows as collaborator on
+  npm** (`[E251]`/`[E2001]` gone).
+- ~~Run the repochecker against the repo~~ - done both ways: first against a local checkout via a
+  custom harness built around `@iobroker/repochecker`'s own check modules (this sandbox can't reach
+  `api.github.com`, needed for the real CLI's first step), which caught and fixed the 3.0.1 items
+  below; then, once 3.0.1 was actually live, for real via the hosted
+  https://adapter-check.iobroker.in/ - came back clean except for one external infra hiccup
+  (`[E999]`, a 404 from `repo.iobroker.live` on the checker's own servers, unrelated to this repo)
+  and the expected "not yet in the repository" warning. Findings fixed in 3.0.1 (see that commit):
+  news history trimmed to versions that exist under the new package name, `axios` moved to
+  `dependencies`, `lib/write-learn.js`'s sleep default removed (dead code once the one real call
+  site got `this.delay()`).
+- ~~Open the actual submission PR~~ - **done: PR #7681** against `ioBroker/ioBroker.repositories`
+  (`ioBroker:master` <- `zloe:add-idm-multitalent`), adding the `idm-multitalent` entry (`meta`/
+  `icon` URLs pointing at the renamed repo's `main` branch, type `climate-control`) to
+  `sources-dist.json`, correctly alphabetically placed between `idm-modbus` and `iec104`. First PR
+  from this account to that repo, so GitHub is holding the workflow checks for manual maintainer
+  approval ("3 workflow approvals pending") - normal for a first-time external contributor, not an
+  error; nothing to do but wait for a maintainer to approve the run and review.
+
 **Still open:**
-- **npm Trusted Publisher, so future releases auto-publish via CI again** (optional but
-  recommended - otherwise every future release needs the same manual `npm login && npm publish`):
-  on npmjs.com -> `iobroker.idm-multitalent` -> Settings -> Trusted Publisher -> add
-  `zloe/ioBroker.idm-multitalent` + workflow file `.github/workflows/test-and-release.yml` (same
-  setup the old package already had, see the comment already in that workflow file).
 - **Deprecate the old npm package**:
   `npm deprecate iobroker.idm-multitalent_002 "renamed to iobroker.idm-multitalent - see https://github.com/zloe/ioBroker.idm-multitalent for migration instructions"`
   - can be run from the same now-working local npm login.
@@ -189,27 +211,11 @@ new "Renaming / migration from idm-multitalent_002" section, changelog entry) - 
   GitHub URL rather than npm, since those don't get any automatic update/news notification at all
   (see the "renamed from idm-multitalent_002" discussion above) and, without pinning a tag, would
   silently land on 3.0.0 next time they reinstall from the bare repo URL.
-- ~~Run the repochecker against the repo~~ - this sandbox still can't run the CLI live
-  (`api.github.com` stays blocked here regardless of the rename - confirmed by retrying after the
-  rename, same `403`), but its check modules are plain functions over a context object, so they
-  were invoked directly against a local checkout instead (same effect for everything that doesn't
-  need api.github.com/jsdelivr specifically). Findings fixed in 3.0.1 (see that commit): news
-  history trimmed to versions that exist under the new package name, `axios` moved to
-  `dependencies`, `lib/write-learn.js`'s sleep default removed (dead code once the one real call
-  site got `this.delay()`). Left as-is: Bluefox npm ownership (Klaus doing this separately) and npm
-  provenance (resolves automatically once a release actually goes through the Trusted Publisher).
-  **Still worth a real run** via https://adapter-check.iobroker.in/ or `npx @iobroker/repochecker`
-  from Klaus's own machine (now has working Node.js) before opening the submission PR - to catch
-  the handful of checks this sandbox genuinely can't do at all: `M8000_Github`'s checks
-  (stars/discussions/Actions-run history) and a few README-specific checks that need
-  jsdelivr/api.github.com directly.
-- **Open the actual submission PR** to `ioBroker/ioBroker.repositories` once the above is green:
-  fork that repo, add an entry for `idm-multitalent` to `sources-dist.json` (point it at the
-  GitHub repo, adapter type `climate-control`, icon, etc. - the repochecker run above will flag
-  anything missing/malformed in the entry itself too), open the PR. Their own CI re-runs the same
-  repochecker against it automatically; historically ioBroker also likes to see some real-world
-  usage/feedback before promoting an adapter from the "latest"/beta listing to "stable", so getting
-  into "latest" first is the realistic near-term goal, not "stable" immediately.
+- **Watch PR #7681** for the maintainer's workflow approval, the repository's own CI-run repochecker
+  result, and any review comments; respond/fix as needed. Historically ioBroker also likes to see
+  some real-world usage/feedback before promoting an adapter from the "latest"/beta listing to
+  "stable", so getting into "latest" first is the realistic near-term goal, not "stable"
+  immediately.
 
 Below is the research this was based on, kept for reference.
 
