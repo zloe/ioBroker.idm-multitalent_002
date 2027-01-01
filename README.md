@@ -285,6 +285,14 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.2 (2027-01-01)
+* (zloe) Confirmed the PID controller states on S_H726100 - `PID.Proportional`, `PID.Integral`,
+  `PID.Differential`, `PID.Vorhaltezeit`, `PID.Nachstellzeit`, `PID.minDrehzahl`, `PID.Deviation`
+  were already read and exposed, but never independently verified against real hardware; a panel
+  readout matched all seven live values exactly, field by field. Marks them `confirmed`
+  in `lib/datablocks/S_H726100.json` - pure data/metadata change, no code changes, nothing for
+  existing users to do.
+
 ### 3.0.1 (2027-01-01)
 * (zloe) Maintenance release based on running the official ioBroker repository checker
   (`@iobroker/repochecker`) against the renamed repo ahead of the official-repository submission

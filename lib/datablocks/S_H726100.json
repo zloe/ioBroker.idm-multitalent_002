@@ -1634,7 +1634,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.Differential",
@@ -1643,7 +1647,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.Proportional",
@@ -1652,7 +1660,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.Vorhaltezeit",
@@ -1661,7 +1673,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.Nachstellzeit",
@@ -1670,7 +1686,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.minDrehzahl",
@@ -1679,7 +1699,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 },
                 {
                     "statename": "PID.Deviation",
@@ -1688,7 +1712,11 @@
                     "length": 2,
                     "factor": 1,
                     "writable": false,
-                    "function": -1
+                    "function": -1,
+                    "confirmed": {
+                        "status": "confirmed",
+                        "at": "2027-01-01T00:00:00Z"
+                    }
                 }
             ],
             "wireLength": 36
