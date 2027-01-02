@@ -22,6 +22,88 @@ const readVerify = require('./lib/read-verify');
 // isn't something this file wants to depend on).
 const ADAPTER_VERSION = require('./package.json').version;
 
+// Multi-language display names for each top-level state namespace (the part of a statename before
+// its first dot, e.g. "Heizkreis-A" in "Heizkreis-A.Betriebsart") - used for the `channel` object
+// createIDMChannel() creates to group that namespace's states in the ioBroker object tree. Before
+// this, every state was created directly as a flat `type: 'state'` object with no `channel` parent
+// at all - functionally harmless (states still worked, and ioBroker's admin UI still grouped them
+// visually by the dots in their name), but flagged as a gap by the official repository review
+// (object-structure export attached to PR #7681): 13 such namespaces existed on S_H726100 alone
+// with no backing `channel` object. Covers every namespace used across all bundled firmware
+// definitions (see lib/datablocks/*.json), not just S_H726100's 13, so it also covers a custom data
+// block file that happens to reuse one of these names. A namespace not listed here (e.g. a
+// genuinely new one introduced by a custom data block file) still gets a channel - just named
+// after the raw namespace string itself instead of a translated one; see createIDMChannel().
+const CHANNEL_NAMES = {
+    'Bivalenz': {
+        en: 'Bivalence', de: 'Bivalenz', ru: 'Бивалентность', pt: 'Bivalência', nl: 'Bivalentie',
+        fr: 'Bivalence', it: 'Bivalenza', es: 'Bivalencia', pl: 'Biwalencja', 'zh-cn': '双能点',
+        uk: 'Бівалентність',
+    },
+    'Heizkreis-A': {
+        en: 'Heating circuit A', de: 'Heizkreis A', ru: 'Контур отопления A', pt: 'Circuito de aquecimento A',
+        nl: 'Verwarmingscircuit A', fr: 'Circuit de chauffage A', it: 'Circuito di riscaldamento A',
+        es: 'Circuito de calefacción A', pl: 'Obieg grzewczy A', 'zh-cn': '供暖回路 A', uk: 'Контур опалення A',
+    },
+    'Heizkreis-B': {
+        en: 'Heating circuit B', de: 'Heizkreis B', ru: 'Контур отопления B', pt: 'Circuito de aquecimento B',
+        nl: 'Verwarmingscircuit B', fr: 'Circuit de chauffage B', it: 'Circuito di riscaldamento B',
+        es: 'Circuito de calefacción B', pl: 'Obieg grzewczy B', 'zh-cn': '供暖回路 B', uk: 'Контур опалення B',
+    },
+    'Heizkreis-C': {
+        en: 'Heating circuit C', de: 'Heizkreis C', ru: 'Контур отопления C', pt: 'Circuito de aquecimento C',
+        nl: 'Verwarmingscircuit C', fr: 'Circuit de chauffage C', it: 'Circuito di riscaldamento C',
+        es: 'Circuito de calefacción C', pl: 'Obieg grzewczy C', 'zh-cn': '供暖回路 C', uk: 'Контур опалення C',
+    },
+    'Heizkreis-D': {
+        en: 'Heating circuit D', de: 'Heizkreis D', ru: 'Контур отопления D', pt: 'Circuito de aquecimento D',
+        nl: 'Verwarmingscircuit D', fr: 'Circuit de chauffage D', it: 'Circuito di riscaldamento D',
+        es: 'Circuito de calefacción D', pl: 'Obieg grzewczy D', 'zh-cn': '供暖回路 D', uk: 'Контур опалення D',
+    },
+    'Heizung': {
+        en: 'Heating', de: 'Heizung', ru: 'Отопление', pt: 'Aquecimento', nl: 'Verwarming',
+        fr: 'Chauffage', it: 'Riscaldamento', es: 'Calefacción', pl: 'Ogrzewanie', 'zh-cn': '供暖',
+        uk: 'Опалення',
+    },
+    'Kuehlung-A': {
+        en: 'Cooling circuit A', de: 'Kühlung A', ru: 'Контур охлаждения A', pt: 'Circuito de arrefecimento A',
+        nl: 'Koelcircuit A', fr: 'Circuit de refroidissement A', it: 'Circuito di raffreddamento A',
+        es: 'Circuito de refrigeración A', pl: 'Obieg chłodzenia A', 'zh-cn': '制冷回路 A', uk: 'Контур охолодження A',
+    },
+    'Kuehlung-B': {
+        en: 'Cooling circuit B', de: 'Kühlung B', ru: 'Контур охлаждения B', pt: 'Circuito de arrefecimento B',
+        nl: 'Koelcircuit B', fr: 'Circuit de refroidissement B', it: 'Circuito di raffreddamento B',
+        es: 'Circuito de refrigeración B', pl: 'Obieg chłodzenia B', 'zh-cn': '制冷回路 B', uk: 'Контур охолодження B',
+    },
+    'PID': {
+        en: 'PID controller', de: 'PID-Regler', ru: 'ПИД-регулятор', pt: 'Controlador PID',
+        nl: 'PID-regelaar', fr: 'Régulateur PID', it: 'Regolatore PID', es: 'Controlador PID',
+        pl: 'Regulator PID', 'zh-cn': 'PID 调节器', uk: 'ПІД-регулятор',
+    },
+    'Status': {
+        en: 'Status', de: 'Status', ru: 'Статус', pt: 'Estado', nl: 'Status', fr: 'État',
+        it: 'Stato', es: 'Estado', pl: 'Status', 'zh-cn': '状态', uk: 'Статус',
+    },
+    'Stoerungen': {
+        en: 'Faults', de: 'Störungen', ru: 'Неисправности', pt: 'Avarias', nl: 'Storingen',
+        fr: 'Défauts', it: 'Guasti', es: 'Averías', pl: 'Usterki', 'zh-cn': '故障', uk: 'Несправності',
+    },
+    'Waermepumpe': {
+        en: 'Heat pump', de: 'Wärmepumpe', ru: 'Тепловой насос', pt: 'Bomba de calor',
+        nl: 'Warmtepomp', fr: 'Pompe à chaleur', it: 'Pompa di calore', es: 'Bomba de calor',
+        pl: 'Pompa ciepła', 'zh-cn': '热泵', uk: 'Тепловий насос',
+    },
+    'Warmwasser': {
+        en: 'Hot water', de: 'Warmwasser', ru: 'Горячая вода', pt: 'Água quente', nl: 'Warm water',
+        fr: 'Eau chaude', it: 'Acqua calda', es: 'Agua caliente', pl: 'Ciepła woda', 'zh-cn': '热水',
+        uk: 'Гаряча вода',
+    },
+    'Zeit': {
+        en: 'Time', de: 'Zeit', ru: 'Время', pt: 'Hora', nl: 'Tijd', fr: 'Heure', it: 'Ora',
+        es: 'Hora', pl: 'Czas', 'zh-cn': '时间', uk: 'Час',
+    },
+};
+
 /**
  * Renders a WriteLearnTestResult's (or restore's) `changes` array as one compact, plain-text log
  * line - same information as the admin UI's own changesToHtml() (admin/index_m.html), just without
@@ -210,6 +292,12 @@ class IdmMultitalent extends utils.Adapter {
     idmControlVersionSupported;
     connectedToIDM;
     stateNameMap = new Map();
+    // Tracks which top-level state namespaces (the part of a statename before its first dot, e.g.
+    // "Heizkreis-A" in "Heizkreis-A.Betriebsart") already have their own ioBroker `channel` object
+    // created this run - see createIDMChannel()/createIDMState() below. Without this cache every
+    // one of the (often 100+) states sharing a namespace would re-issue the same
+    // setObjectNotExistsAsync() call for their shared parent channel.
+    createdChannels = new Set();
     // Last value actually confirmed for a state - either read from the heat pump, or a write
     // to it that was accepted and enqueued. Used to restore the displayed value if a write is
     // rejected by sendValue() (out of range), so the UI doesn't keep showing a value that was
@@ -313,6 +401,27 @@ class IdmMultitalent extends utils.Adapter {
     }
 
     /**
+     * Ensures the `channel` object grouping a state namespace (e.g. "Heizkreis-A" for
+     * "Heizkreis-A.Betriebsart") exists, using CHANNEL_NAMES for a translated common.name when the
+     * namespace is a known one, or the raw namespace string itself otherwise (e.g. a namespace
+     * introduced only by a custom data block file). Cheap to call once per state: createdChannels
+     * makes every call after the first one for a given namespace an immediate no-op.
+     * @param {string} namespace the part of a statename before its first dot
+     */
+    async createIDMChannel(namespace) {
+        if (this.createdChannels.has(namespace)) return;
+        this.createdChannels.add(namespace);
+        const names = CHANNEL_NAMES[namespace];
+        await this.setObjectNotExistsAsync(namespace, {
+            type: 'channel',
+            common: {
+                name: names || namespace,
+            },
+            native: {},
+        });
+    }
+
+    /**
      * @param {string} stateName
      * @param {any} description
      * @param {any} functionNr
@@ -327,6 +436,11 @@ class IdmMultitalent extends utils.Adapter {
      *   value is actually stored or sent to the heat pump.
      */
     async createIDMState(stateName, writable = false, description, functionNr, length, factor, unitOfMeasure, minVal, maxVal, block, statesMap) {
+        const dotIndex = stateName.indexOf('.');
+        if (dotIndex > 0) {
+            await this.createIDMChannel(stateName.slice(0, dotIndex));
+        }
+
         await this.setObjectNotExistsAsync(stateName, {
             type: 'state',
             common: {

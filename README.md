@@ -289,6 +289,20 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.4 (2027-01-02)
+* (zloe) Every state is now grouped under its own ioBroker `channel` object instead of existing
+  only as a flat state with no declared parent object. The object-structure export attached to
+  PR [#7681](https://github.com/ioBroker/ioBroker.repositories/pull/7681) surfaced this: on
+  S_H726100 alone, 13 top-level state namespaces (`Heizkreis-A`/`B`/`C`/`D`, `Heizung`,
+  `Kuehlung-A`/`B`, `PID`, `Status`, `Stoerungen`, `Waermepumpe`, `Warmwasser`, `Zeit`) existed
+  with no backing `channel` object at all - `CreateStates()` only ever created the leaf `state`
+  objects directly, relying purely on the dots in their names for the admin UI's visual
+  grouping. `createIDMChannel()` now creates one `channel` object per namespace (derived
+  dynamically from the statenames actually in use, so a custom data block file's own namespaces
+  are covered too, just without a translated name), with a translated `common.name` for every
+  namespace used across all bundled firmware definitions. Purely an additional object per
+  namespace - no state, value, or existing object is changed or renamed.
+
 ### 3.0.3 (2027-01-02)
 * (zloe) Addressed every ERROR flagged by the official `@iobroker/repochecker` during the
   repository submission review (PR [#7681](https://github.com/ioBroker/ioBroker.repositories/pull/7681)):

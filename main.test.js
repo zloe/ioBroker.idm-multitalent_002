@@ -183,6 +183,41 @@ describe('main.js - IdmMultitalent (ioBroker glue around IdmSession)', () => {
         expect(adapter.stateNameMap.has('Heizkreis-A.Betriebsart')).to.be.true;
     });
 
+    describe('createIDMChannel (one `channel` object per state namespace - see CHANNEL_NAMES)', () => {
+        it('creates a `channel` object, with a translated common.name, for every namespace used by the connected firmware', async () => {
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            const channelObj = adapter.objects.get(`${adapter.namespace}.Heizkreis-A`);
+            expect(channelObj, 'expected a Heizkreis-A channel object to exist').to.exist;
+            expect(channelObj.type).to.equal('channel');
+            expect(channelObj.common.name).to.include({ en: 'Heating circuit A', de: 'Heizkreis A' });
+
+            // every namespace that Heizkreis-A.Betriebsart etc. actually use should have gotten one
+            expect(adapter.objects.get(`${adapter.namespace}.Stoerungen`).type).to.equal('channel');
+            expect(adapter.objects.get(`${adapter.namespace}.Waermepumpe`).type).to.equal('channel');
+        });
+
+        it('falls back to the raw namespace string as common.name for a namespace not in CHANNEL_NAMES', async () => {
+            await adapter.createIDMChannel('SomeCustomBlockFileNamespace');
+            const channelObj = adapter.objects.get(`${adapter.namespace}.SomeCustomBlockFileNamespace`);
+            expect(channelObj.type).to.equal('channel');
+            expect(channelObj.common.name).to.equal('SomeCustomBlockFileNamespace');
+        });
+
+        it('only creates each channel once per run, not once per state sharing that namespace', async () => {
+            const setObjectSpy = sinon.spy(adapter, 'setObjectNotExistsAsync');
+
+            session.hooks.onVersion('idm701100');
+            await flush();
+            await flush();
+
+            const heizkreisACalls = setObjectSpy.getCalls().filter(c => c.args[0] === 'Heizkreis-A');
+            expect(heizkreisACalls).to.have.lengthOf(1);
+        });
+    });
+
     it('onVersion hook syncs common.write/min/max/unit onto an ALREADY-EXISTING object, not just newly-created ones', async () => {
         // Simulate an existing installation from before a data block definition fix: the object
         // is already there (so setObjectNotExistsAsync alone would be a no-op) and still carries
