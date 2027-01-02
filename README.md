@@ -20,6 +20,10 @@ IDM agreed to the publishing of this work.
 > further updates - see [Renaming / migration](#renaming--migration-from-idm-multitalent_002) below
 > for how to move to the renamed adapter, including your logged history.
 
+This adapter uses Sentry libraries to automatically report exceptions and code errors to the
+developers. See [Sentry error reporting and usage info](#sentry-error-reporting-and-usage-info)
+below for exactly what is (and isn't) sent, and for the separate, off-by-default usage-info opt-in.
+
 ## idm-multitalent adapter for ioBroker
 Read sensor data and read and write settings of a iDM heatpump with multitalent.002 control.
 
@@ -285,6 +289,20 @@ which versions/firmware they run, or whether they're working correctly. This set
 close exactly that gap, with the minimum information needed and nothing more.
 
 ## Changelog
+### 3.0.3 (2027-01-02)
+* (zloe) Addressed every ERROR flagged by the official `@iobroker/repochecker` during the
+  repository submission review (PR [#7681](https://github.com/ioBroker/ioBroker.repositories/pull/7681)):
+  bumped the copyright year in this README's License section and in `LICENSE` itself;
+  reworded the "old package stays installable" note in
+  [Renaming / migration](#renaming--migration-from-idm-multitalent_002) so it no longer
+  reads as a direct npm install instruction for the adapter (the checker's rule applies
+  regardless of the actual intent); replaced every remaining untranslated German quote in
+  this changelog with an English translation (the checker requires README.md to be English
+  throughout); and added the required standard Sentry notice text near the very top of this
+  README, ahead of the existing, more detailed
+  [Sentry error reporting and usage info](#sentry-error-reporting-and-usage-info) section.
+  Purely documentation/metadata - no code changes.
+
 ### 3.0.2 (2027-01-01)
 * (zloe) Confirmed the PID controller states on S_H726100 - `PID.Proportional`, `PID.Integral`,
   `PID.Differential`, `PID.Vorhaltezeit`, `PID.Nachstellzeit`, `PID.minDrehzahl`, `PID.Deviation`
@@ -422,7 +440,7 @@ close exactly that gap, with the minimum information needed and nothing more.
   turn, with no data lost) from a `warn`-level log entry to `info`-level. It was never actually a
   fault - just normal, occasional line/timing variance - but showing up as a warning falsely
   suggested a problem (Klaus, after it appeared twice in one day's log with nothing actually
-  wrong: "am liebsten wäre mir ja gar keine Fehlermeldung"). Purely a logging-severity change; the
+  wrong: "what I'd really like is no error message at all"). Purely a logging-severity change; the
   collection/retry mechanism itself (timing, re-ask counts, data handling) is unchanged.
 
 ### 2.4.40 (2026-12-29)
@@ -453,16 +471,16 @@ close exactly that gap, with the minimum information needed and nothing more.
 
 ### 2.4.38 (2026-12-25)
 * (zloe) Read-Verify's "Already confirmed" table is now collapsed by default, with a new
-  "Show already confirmed fields too" checkbox to expand it. Klaus: "im default nur die
-  anbieten die noch nicht bestätigt sind, aber umschaltbar, dass alle angezeigt werden."
+  "Show already confirmed fields too" checkbox to expand it. Klaus: "by default only offer
+  the ones that aren't confirmed yet, but make it switchable so everything can be shown."
   Now that confirmations persist across restarts (2.4.33) plus the 47 backfilled from
   real-world production use (2.4.37), this list can easily be longer than the fields still
   needing attention - the heading's count stays visible either way, only the row list itself
   is hidden until toggled on.
 * (zloe) Scanning/testing progress is now also shown right next to the button that
-  triggered it, not only in a status line near the top of the tab. Klaus: "bei den tests wo
-  gescannt wird sollte in der umgebung des scan button auch die fortschrittsanzeige sein,
-  weil sonst muss man immer hin und her scrollen um den fortschritt zu sehen." Byte finder's
+  triggered it, not only in a status line near the top of the tab. Klaus: "for the tests
+  that scan, the progress display should also be near the scan button, otherwise you
+  always have to scroll back and forth to see the progress." Byte finder's
   per-item scan now also updates that item's own status span next to its Scan button, and
   Read-Verify's baseline capture/test highlights the specific row being worked on (with its
   own inline status) instead of only updating the single global status line - useful once
@@ -474,7 +492,7 @@ close exactly that gap, with the minimum information needed and nothing more.
   `lib/datablocks/confirmed/S_H726100.json` (24 confirmed via Klaus' own production
   ioBroker scripts, 23 via the 13 Dec 2026 write-learn test run) onto the new in-schema
   "confirmed"/"reviewed" marker, using each entry's original confirmation date. Klaus:
-  "die 47 oben übernehmen wir mal, die sind in ordnung." These now show up as already
+  "let's just take over the 47 above, those are fine." These now show up as already
   done in the read-verify admin UI from the start. Also cross-checked Klaus' full archive
   of historical scan/write-learn reports (2026-12-07 through 2026-12-13): nothing further
   to add beyond these 47 - one additional write-learn confirmation (Heizkreis-B.Betriebsart)
@@ -497,9 +515,8 @@ close exactly that gap, with the minimum information needed and nothing more.
 * (zloe) Fixed `scripts/apply-release.ps1`: running it with no argument only matched bundles
   named the old way (`idm-multitalent_002-*.bundle`), silently missing every release shipped
   since 2.4.21 under the current `idm-multitalent-X.Y.Z.bundle` naming - found live when
-  Klaus ran it right after receiving 2.4.34 ("ich rufe das script auf das du mitgeschrieben
-  hast"). Now matches both naming conventions, still picking whichever file is actually
-  newest.
+  Klaus ran it right after receiving 2.4.34. Now matches both naming conventions, still
+  picking whichever file is actually newest.
 
 ### 2.4.34 (2026-12-25)
 * (zloe) Three fields byte-finder confirmed today as exact matches for their current
@@ -517,10 +534,10 @@ close exactly that gap, with the minimum information needed and nothing more.
   "confirmed" (a setting) or "reviewed" (a sensor), that status is written straight into
   the data blocks definition file for the connected firmware version, and a fresh adapter
   start seeds the field's bookkeeping from it instead of starting back at "pending".
-  Klaus: "haben wir nicht ein flag ob ein datenpunkt bestätigt korrekt ist?" and, confirming
-  the feature: "ja, das hatten wir doch shcon mal besprochen, also es soll persitiert werden
-  ob ein datenpunkt in ordnung ist, damit wir nicht immer das gleiche wieder manuell
-  nachstellen versuchen." Only the two terminal outcomes are ever persisted this way -
+  Klaus: "don't we have a flag for whether a datapoint is confirmed correct?" and, confirming
+  the feature: "yes, we'd already discussed that - whether a datapoint is okay should be
+  persisted, so we don't keep trying to manually re-establish the same thing over and
+  over." Only the two terminal outcomes are ever persisted this way -
   "investigate"/"ignored"/"pending" remain session-only triage states, same as before.
 
 ### 2.4.32 (2026-12-25)
@@ -529,21 +546,21 @@ close exactly that gap, with the minimum information needed and nothing more.
   stronger, more general version of the earlier start/end-only "back to start" check.
   Klaus, after the Überhöhung/Vorverlegezeit tests came back inconclusive and a full
   00-FF block scan confirmed this firmware has exactly the 11 known blocks (03-0D) and
-  nothing else: "auch wenn sie nicht 1:1 entsprechen müssen gleiche werte wieder gleich
-  abgebildet werden, d.h. ich könnte 2 runden machen, wenn es dann keine übereinstimmung
-  gibt dann muss der wert fehlen". Ambient sensor blocks drift between captures on their
+  nothing else: "even if they don't correspond 1:1, the same values have to map the same
+  way again - meaning I could do 2 rounds, and if there's no match then the value must
+  be missing". Ambient sensor blocks drift between captures on their
   own, so with only one round trip more than one offset can look promising; revisiting
   the same panel value a second time (e.g. "2, 3, 4, 2, 3" instead of just "2, 3, 2") now
   actively rules out the ones that only coincidentally matched.
 
 ### 2.4.31 (2026-12-25)
 * (zloe) two usability fixes for "Byte finder" (2.4.28/2.4.29) from Klaus' real-world use: an
-  item's block range can now be edited at any time, not just before its first scan - "ich kann nach
-  dem 1. scan die blöcke nicht mehr ändern, das wäre sinnvoll um den scan einzuschränken wenn man
-  dann schon eine starke vermutung hat" - so narrowing down to a couple of suspect blocks once the
+  item's block range can now be edited at any time, not just before its first scan - "after the
+  1st scan I can no longer change the blocks, that would be useful for narrowing down the scan
+  once you already have a strong suspicion" - so narrowing down to a couple of suspect blocks once the
   diff table shows them no longer means starting a new item; and the "Scan" button is now disabled
   until the label field holds something new (non-blank, different from the previous capture) -
-  "das ADD soll nur gehen wenn man was neues im text feld eingegeben hat" - preventing a stale or
+  "ADD should only work once you've entered something new in the text field" - preventing a stale or
   empty label from producing a capture indistinguishable from the one before it in the report.
 
 ### 2.4.30 (2026-12-25)
@@ -556,8 +573,9 @@ close exactly that gap, with the minimum information needed and nothing more.
 
 ### 2.4.29 (2026-12-25)
 * (zloe) "Byte finder" items (see 2.4.28 below) now scan a whole block *range* instead of one
-  fixed block, after Klaus pointed out the obvious gap right after 2.4.28 shipped: "können es
-  mehrere blöcke sein? ich weiss ja nicht wo es liegen wird, ich habe nur das WP panel vor mir" -
+  fixed block, after Klaus pointed out the obvious gap right after 2.4.28 shipped: "could it be
+  several blocks? I really don't know where it'll be, I only have the heat-pump panel in front
+  of me" -
   not knowing which block a field lives in is the normal starting point for this tool, not
   something you need to figure out first. Each item now has a from/to block range (same `00`-`20`
   default as "Data block scan", freely widenable to e.g. `FF`) and every scan captures/diffs the
@@ -572,9 +590,9 @@ close exactly that gap, with the minimum information needed and nothing more.
   "Read-check" - Klaus, after resolving a couple of field mix-ups by hand (`Heizung.
   SchichttrennplatteVorhanden` reading 2817 where the panel said "mit" because it was declared one
   byte too wide; `Waermepumpe.Ueberhoehung`/`VorverlegeZeit` reading swapped) by diffing raw
-  block-scan hex pasted into chat: "ich hätte trotzdem gerne ein eigenes tab dafür, wo man in einer
-  session gleich ein paar werte erledigen kann mit texteingabe und man mit einem download report
-  button alles aus der session bekommt fürs daten definition anpassen". For each field: add its
+  block-scan hex pasted into chat: "I'd still like to have my own tab for that, where you can
+  work through a few values in one session right away with text entry, and get everything from
+  the session via a download-report button for adjusting the data definitions". For each field: add its
   block, capture a scan, change the setting at the physical panel, scan again (and, ideally, change
   it back and scan once more) - any byte offset that changes together with the panel and lands back
   on its original value once reverted is almost certainly that field's real position, regardless of
@@ -656,8 +674,8 @@ close exactly that gap, with the minimum information needed and nothing more.
   operating-mode enumerations" section for the full list and the confidence behind each mapping.
   Already-existing installations get the new mapping synced onto their already-created states
   automatically on the next adapter start, the same way a `min`/`max`/`writable` fix already was.
-  Klaus, 2026-12-14: "können wir die states in iobroker so machen, dass die zahlen zwar im
-  hintergrund sind für die betriebsmodus etc. aber der richtige 'text' angezeigt wird (eine art
+  Klaus, 2026-12-14: "can we make the ioBroker states so that the numbers stay in the
+  background for operating mode etc., but the correct 'text' gets displayed (a kind of
   enum)".
 
 ### 2.4.21 (2026-12-13)
@@ -740,9 +758,9 @@ close exactly that gap, with the minimum information needed and nothing more.
 * (zloe) the write-learn table (both the live view and the downloaded report) now has its own
   "Status" column instead of a pending/"testing now..." row swallowing the rest of the row via
   colspan, and shows every field's own value-before right away - as soon as the run starts, for
-  every field, not just once that field's own turn comes up. Klaus: "die seite ist noch imer
-  unübersichtlich / value before kann ja gleich angezeigt werden und das testing now in einer
-  eigenen status spalte vielleicht".
+  every field, not just once that field's own turn comes up. Klaus: "the page is still
+  confusing / value-before could just be shown right away, and maybe put 'testing now' in
+  its own status column".
 * (zloe) fixed a real timeout bug: while write-learn is paused waiting for a confirmation click,
   it produces zero traffic to the heat pump at all (normal polling is suspended for the whole
   run) - so if the pause runs longer than `reconnectinterval` seconds (default 90), the session's
@@ -751,15 +769,15 @@ close exactly that gap, with the minimum information needed and nothing more.
   control" even though nothing is actually wrong. A background keepalive ping (a harmless data
   block scan, swallowed/logged at debug if it fails) now runs every half of that interval while
   paused, and stops the moment the pause is resolved. Klaus, after his write-learn run hit exactly
-  this during a real reconnect at 18:34-18:35: "kann sein, dass wir da in ein timeout laufen wenn
-  ich zu lange warte um da beim write test was zu bestätigen".
+  this during a real reconnect at 18:34-18:35: "could be that we're running into a timeout
+  there if I wait too long to confirm something during the write test".
 * (zloe) found and fixed a THIRD register-mapping bug on S_H726100, and a more fundamental one
   than 2.4.13's own fix for the same field: `Heizkreis-C.Betriebsart` (function 72) was never
   really at data block 04 offset 0 as 2.4.13 "confirmed" it - that confirmation came from a
   software write/readback test alone, which can only prove a position is writable and stores what
   was written, never that it's the REAL register the physical panel drives (an unused/padding byte
   would pass the exact same test). Klaus noticed the panel wasn't reflecting write-learn's own
-  changes ("ich sehe keine änderung wenn ich am bedienteil das umstelle") and, after ruling out an
+  changes ("I don't see any change when I switch that on the control panel") and, after ruling out an
   uninstalled circuit (Heizkreis D, from the same "safe to test" preset, works fine via the
   panel), scanned data block 04 before and after a real PANEL-initiated change from "Aus" to
   "Heizprogramm". Only ONE byte actually changed: offset 41 (3 → 0), right after
@@ -771,8 +789,8 @@ close exactly that gap, with the minimum information needed and nothing more.
 * (zloe) write-learn now logs the raw block hex alongside its existing "current value already
   outside declared range" warning, whenever that happens - exactly the detail that was missing
   (and had to be gathered by hand via a manual "Scan data blocks") the first few times this came
-  up. Klaus: "wo kommt der initial wert her? ... warum sagt der write test aber bei value before
-  -3583".
+  up. Klaus: "where does the initial value come from? ... but why does the write test say
+  value before -3583".
 * (zloe) CI: 2.4.14's Windows Defender exclusion (excluding the node/npm *processes* from
   real-time scanning) turned out to be ineffective - per Microsoft's own documentation, a process
   exclusion only applies to real-time protection and does not exclude the files that process
@@ -791,8 +809,8 @@ close exactly that gap, with the minimum information needed and nothing more.
   invisible even though it never actually changed. These two new values (`valueBefore`/`valueAfter`
   on each test result) are always read directly from the field's own declared position in the
   before/after scans, independent of whether that position shows up in the changes list at all.
-  Klaus: "und in der Tabelle wäre es noch cool wenn die infos wie wert vor test, test wert und wert
-  nach test angezeigt werden."
+  Klaus: "and it would also be cool if the table showed info like value before test, test
+  value and value after test."
 
 ### 2.4.16 (2026-12-13)
 * (zloe) write-learn mode now treats any change inside a declared `sensorBlocks` block (live
@@ -801,7 +819,8 @@ close exactly that gap, with the minimum information needed and nothing more.
   (in case that field itself happens to live in a sensor block, like S_H726100's one writable
   sensor-block field, `Heizkreis-D.Vorrang`). Klaus, after an otherwise effect-free re-test of
   `Heizkreis-C.Betriebsart` (function 72, test value 0) still came back `unknown-collision` purely
-  from drift in two sensor blocks (07/0C): "sind die collisions nicht eh ok weil sensor daten?" -
+  from drift in two sensor blocks (07/0C): "aren't the collisions fine anyway since it's
+  sensor data?" -
   yes. This had likely been producing false `unknown-collision`/`collision` outcomes on nearly every
   write-learn test since the tool existed, since blocks 07 and 0C in particular seem to carry
   constantly-drifting bytes (a counter/heartbeat and some status-flag-like bits) that have shown up
@@ -877,11 +896,10 @@ close exactly that gap, with the minimum information needed and nothing more.
   matches. Fields needing a closer look land in their own "to investigate" table. The pending table
   also gained an "ignore" action to set a field aside (with an "ignored" note in the confirmed
   table) and an "unignore" to bring it back. As always, nothing here ever writes to the heat pump.
-  Klaus, working out the scenarios step by step: "man müsste ja einen aktuellen scan machen bevor
-  man werte umstellt, und dann einen neuen scan und die daten vergleichen" / "zuerst im block
-  checken und wenn nix gefunden dann in anderen ... und in der 1. tabelle die möglichkeit nach
-  'ignore' -> ab in tabelle 2 mit hinweis ignored und dort die möglichkeit den wieder 'unignore' zu
-  machen"
+  Klaus, working out the scenarios step by step: "you'd need to do a current scan before
+  changing values, and then a new scan and compare the data" / "first check in the block
+  and if nothing is found then in others ... and in the 1st table have an 'ignore' option
+  -> moves to table 2 with an ignored note, and there the option to 'unignore' it again"
 
 ### 2.4.11 (2026-12-12)
 * (zloe) added a new "Read-check" tab to the admin UI for cleanly collecting confirmed setting/
@@ -893,10 +911,10 @@ close exactly that gap, with the minimum information needed and nothing more.
   confirm" table into their own "already confirmed" table below it. This never writes anything to
   the heat pump, unlike the write test further down - safe to use even on a circuit you actually
   rely on. Results can be filtered by name/type and downloaded as a report. Klaus, planning ahead
-  before his next write-learn session: "ich will mal von meiner FW so viele wie möglich settings
-  und sensor reads ganz sauber bekommen" / "wichtig ist, dass es übersichtlich einzugeben ist, die
-  Tabelle mit den noch zu bestätigenden werten oben, und alles was bestätigt ist wandert nach unten
-  in die 2. tabelle"
+  before his next write-learn session: "I want to get as many settings and sensor reads as
+  possible from my firmware, really cleanly" / "what matters is that it's easy to work through:
+  the table with values still to confirm on top, and everything confirmed moves down into the
+  2nd table"
 
 ### 2.4.9 (2026-12-12)
 * (zloe) fixed a real bug Klaus' first live write-learn run turned up: a `testDelta` item whose
@@ -907,9 +925,9 @@ close exactly that gap, with the minimum information needed and nothing more.
   Betriebsart" (declared `min:0`/`max:5`) read back a current value of 257 on Klaus' hardware, and
   write-learn tested it with 256 - now it tests the declared-range boundary (5) instead
 * (zloe) write-learn mode now shows the current value and the value being tested live, while the
-  test is actually running, not just in the final report - Klaus: "es wäre gut wenn angezeigt
-  wird was getestet wird, also wert davor, test wert ggf alternativ test wert, schon während des
-  tests". A current value already outside the field's declared range is called out explicitly,
+  test is actually running, not just in the final report - Klaus: "it would be good if it
+  showed what's being tested - value before, test value, possibly an alternative test value
+  - already while the test is running". A current value already outside the field's declared range is called out explicitly,
   both in the admin UI's status line and the log
 * (zloe) added a `volatile` flag for a data block field definition (see
   `lib/datablocks/README.md`): marks a field whose value can legitimately change on its own,
@@ -918,22 +936,22 @@ close exactly that gap, with the minimum information needed and nothing more.
   entirely, so normal background ticking is never mistaken for a collision. Applied for now to
   the clock block (`Zeit.Sekunde`/`Minute`/`Stunde`/`Tag`/`Monat`/`Jahr`) in every bundled
   firmware definition - Klaus, after the very first live test turned up `Zeit.Monat`/`Zeit.Jahr`
-  as unrelated "changes" alongside the field actually under test: "die Zeit Werte sollten wir
-  ignorieren beim Änderungsvergleich, die sind bestätigt und haben für unsere Tests keine
-  Bedeutung". Excluding confirmed SENSOR readings the same way is a follow-up, pending improving
+  as unrelated "changes" alongside the field actually under test: "we should ignore the
+  time values in the change comparison, they're confirmed and have no relevance for our
+  tests". Excluding confirmed SENSOR readings the same way is a follow-up, pending improving
   how they're read in first
 * (zloe) fixed the paused-for-confirmation banner showing literal `&gt;` text instead of an arrow,
   and squashing a long change list (a dozen-plus entries isn't unusual once unrelated sensor/
   status drift on a live, running heat pump shows up alongside the actual correction) into one
   hard-to-scan run-on sentence. It is now a real, height-capped bulleted list, so the decision
-  buttons stay reachable underneath it. Klaus: "die Anzeige beim Re-Scan nach manueller Korrektur
-  ist sehr unübersichtlich"
+  buttons stay reachable underneath it. Klaus: "the display during the re-scan after a
+  manual correction is very confusing"
 * (zloe) every "I corrected it at the panel - check again" attempt (what was still different
   against the baseline, and whether it eventually matched) is now recorded onto the field's own
   report entry, so it also shows up in the downloadable report once the run finishes or is
   stopped - previously it only ever appeared in the live pause banner while the run was still
-  going, and was gone without a trace the moment it ended. Klaus, after stopping a run: "im
-  download war der manuelle korrekturversuch und der re-scan nicht erwähnt"
+  going, and was gone without a trace the moment it ended. Klaus, after stopping a run: "the
+  manual correction attempt and the re-scan weren't mentioned in the download"
 
 ### 2.4.10 (2026-12-12)
 * (zloe) fixed a serious bug: normal sensor/settings polling could permanently stop after a
@@ -941,8 +959,8 @@ close exactly that gap, with the minimum information needed and nothing more.
   refuses to do anything (or reschedule itself for later) while a run owns the connection, and
   nothing ever called it again once the run was over to get things moving again, unlike a plain
   data block scan (whose own finish handler already does exactly that). The adapter was then left
-  reading nothing at all until its next reconnect. Klaus, after stopping a run: "nach dem stoppen
-  des write tests liest der adapter nichts mehr" - the log showed "sensor: 0 sweeps; settings: 0
+  reading nothing at all until its next reconnect. Klaus, after stopping a run: "after
+  stopping the write test, the adapter doesn't read anything anymore" - the log showed "sensor: 0 sweeps; settings: 0
   sweeps" for three consecutive 10-minute windows afterwards. 2.4.9 was already published by the
   time this was found, so it ships here instead. If you're on 2.4.9 and hit this, restarting the
   adapter instance brings it back immediately
@@ -990,9 +1008,9 @@ close exactly that gap, with the minimum information needed and nothing more.
   lands on the wrong register can coincidentally leave that register's byte unchanged, if it
   already happened to hold the value being written, which would otherwise be misreported as
   `no-effect` - the same coincidence landing on two distinct probe values is far less likely than
-  on just one. Klaus: "wenn wir einen wert schreiben und der schreibt dann wo anders hin, könnte
-  der andere wert zufällig schon dieser wert gewesen sein, und wir sehen nicht dass irgendwas
-  geschrieben wurde ... dann wäre es gut einen noch anderen wert zu schreiben"
+  on just one. Klaus: "if we write a value and it ends up going somewhere else, the other
+  value could coincidentally already have been that same value, and we wouldn't see that
+  anything was written at all ... then it would be good to write yet another value"
 
 ### 2.4.5 (2026-12-11)
 * (zloe) fixed a real deadlock in write-learn mode: a field's test write was enqueued to be sent,
@@ -1014,9 +1032,9 @@ close exactly that gap, with the minimum information needed and nothing more.
   resumed at the end of the run, with no restore ever attempted. See
   [If a field reports error](#if-something-goes-wrong) above.
 * (zloe) the run now pauses and asks before testing any further field once one comes back needing
-  attention, instead of silently continuing through the rest of the preset - "der test muss sofort
-  übersichtlich anzeigen wenn was nicht ging und was genau und darf dann nur mit bestätigung
-  weitermachen" (Klaus, after the incident above ran through all 32 fields identically instead of
+  attention, instead of silently continuing through the rest of the preset - "the test needs
+  to clearly show right away if something didn't work and exactly what, and should only
+  continue with confirmation" (Klaus, after the incident above ran through all 32 fields identically instead of
   stopping at the first one). See [Validating data block definitions](#validating-data-block-definitions-write-learn-mode)
   above for what the admin page now shows and asks at that point.
 
@@ -1047,7 +1065,7 @@ close exactly that gap, with the minimum information needed and nothing more.
   the final downloaded report shows, not just the raw byte - the one currently running is marked as
   such, and the rest are shown as still pending. Requested by Klaus after running the first real
   write-learn test against his own heat pump and finding the single status line wasn't
-  übersichtlich (clear at a glance) enough to tell what had already been tested and whether it had
+  clear at a glance enough to tell what had already been tested and whether it had
   succeeded. The final HTML report is unchanged and still downloads once the run finishes
 
 ### 2.4.1 (2026-12-11)
@@ -1155,8 +1173,8 @@ as before, untouched, until you act.
 **Staying on 2.x - installed via npm vs. via a GitHub URL behave differently:**
 - If you installed via npm, nothing changes for you at all: the old package
   `iobroker.idm-multitalent_002` stays published on npm exactly as it is, indefinitely (marking it
-  deprecated doesn't remove anything, it only adds a warning) - `npm install
-  iobroker.idm-multitalent_002@2.4.49` (or any other 2.x version) keeps working forever.
+  deprecated doesn't remove anything, it only adds a warning) - installing any 2.x version of it
+  (e.g. 2.4.49) through the Admin UI keeps working forever.
 - If you installed via ioBroker Admin's **"Custom install from URL"** field, be careful: that
   feature passes the URL straight to npm's GitHub-install syntax, which without a specific
   branch/tag always fetches the repository's current default branch - and since this is the *same*
@@ -1416,7 +1434,7 @@ Attention, still experimental, ... the adapter sets values of the heatpump, so d
 ## License
 MIT License
 
-Copyright (c) 2026 zloe <klaus@zloebl.net>
+Copyright (c) 2027 zloe <klaus@zloebl.net>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
