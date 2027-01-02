@@ -43,7 +43,7 @@
     },
     "overrides": {
         "glob": "^15.0.12",
-        "minimatch": "^11.0.24"
+        "minimatch": "^11.0.33"
     },
     "main": "main.js",
     "files": [
